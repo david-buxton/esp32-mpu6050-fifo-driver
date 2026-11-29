@@ -346,17 +346,16 @@ esp_err_t device_read_device_sensitivity_and_range(unsigned *range, unsigned *se
 
 esp_err_t device_enable_fifo(void) //starts data streaming into fifo as soon as it is called
     {
+        esp_err_t ret = register_write(FIFO_EN, 0x00);  // Disable FIFO
+        if (ret != ESP_OK) return ret;
+
+        ret = register_write(USER_CTRL, 0x00);  // Disable FIFO
+        if (ret != ESP_OK) return ret;
 
         // clear any pre-exisiting FIFO overflow status
         uint8_t int_status;
 
-        esp_err_t ret = register_read(INT_STATUS, &int_status, 1);
-        if (ret != ESP_OK) return ret;
-
-        ret = register_write(FIFO_EN, 0x00);  // Disable FIFO
-        if (ret != ESP_OK) return ret;
-
-        ret = register_write(USER_CTRL, 0x00);  // Disable FIFO
+        ret = register_read(INT_STATUS, &int_status, 1);
         if (ret != ESP_OK) return ret;
 
         ret = register_write(USER_CTRL, MPU6050_FIFO_RESET); // Reset FIFO
