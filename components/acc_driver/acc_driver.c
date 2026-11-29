@@ -352,6 +352,12 @@ esp_err_t device_enable_fifo(void) //starts data streaming into fifo as soon as 
         ret = register_write(USER_CTRL, 0x00);  // Disable FIFO
         if (ret != ESP_OK) return ret;
 
+        // clear any pre-exisiting FIFO overflow status
+        uint8_t int_status;
+
+        ret = register_read(INT_STATUS, &int_status, 1);
+        if (ret != ESP_OK) return ret;
+
         ret = register_write(USER_CTRL, MPU6050_FIFO_RESET); // Reset FIFO
         if (ret != ESP_OK) return ret;
 
@@ -478,7 +484,7 @@ static void IRAM_ATTR mpu6050_isr(void *arg) // Interrupt Service Routine (ISR)
         portYIELD_FROM_ISR(higher_priority_woken);
     }
 
-esp_err_t configure_interrupt_gpio(void) // Configure  esp32 pin GPIO27 to detect the MPU6050's interrupt signal
+esp_err_t configure_interrupt_gpio(void) // Configure esp32 pin GPIO27 to detect the MPU6050's interrupt signal
     {
         if (interrupt_gpio_configured) {
         return ESP_ERR_INVALID_STATE;
