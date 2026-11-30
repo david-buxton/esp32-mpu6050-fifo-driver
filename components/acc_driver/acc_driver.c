@@ -307,7 +307,54 @@ esp_err_t device_configure_sampling(void)
         return register_write(SMPLRT_DIV, 0x09);  //Set the sampling frequency fs, to 100 Hz via fs = 1000/(1+SMPLRT_DIV)
     }
 
-esp_err_t device_read_device_sensitivity_and_range(unsigned *range, unsigned *sensitivity)
+esp_err_t device_set_range(device_range range)
+{
+    if (range < PLUS_MINUS_2G || range > PLUS_MINUS_16G) {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    // Read the register
+    uint8_t data_buffer;
+
+    esp_err_t ret = register_read(
+        ACCEL_CONFIG,
+        &data_buffer,
+        sizeof(data_buffer));
+
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    // Clear bits 3 and 4
+    uint8_t result = data_buffer & ~AFS_SEL_MASK;
+    uint8_t afs_sel;
+
+    switch (range) {
+        case PLUS_MINUS_2G:
+            afs_sel = result | AFS_SEL_2G;
+            break;
+
+        case PLUS_MINUS_4G:
+            afs_sel = result | AFS_SEL_4G;
+            break;
+
+        case PLUS_MINUS_8G:
+            afs_sel = result | AFS_SEL_8G;
+            break;
+
+        case PLUS_MINUS_16G:
+            afs_sel = result | AFS_SEL_16G;
+            break;
+
+        default:
+            return ESP_ERR_INVALID_ARG;
+    }
+
+    // Write result back into register
+    return register_write(ACCEL_CONFIG, afs_sel);
+}
+
+esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity)
     {
         if (sensitivity == NULL || range == NULL ) {
         return ESP_ERR_INVALID_ARG;

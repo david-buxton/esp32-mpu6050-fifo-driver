@@ -1,8 +1,6 @@
 
 //acc_driver.h
 
-//this is the MPU6050 app layer and will call the I2C layer directly
-
 #ifndef ACC_DRIVER
 #define ACC_DRIVER
 
@@ -11,6 +9,7 @@ extern "C" {
 #endif
 
 #include "esp_err.h"
+#include "MPU6050_registers.h"
 #include <stdint.h>
 #include <stddef.h>
 
@@ -37,6 +36,17 @@ typedef struct {
   float axis_reading[3];
 } g_acc_3_axis_sample;
 
+typedef enum {  // ±2g, ±4g, ±8g, ±16g
+    PLUS_MINUS_2G,
+    PLUS_MINUS_4G,
+    PLUS_MINUS_8G,
+    PLUS_MINUS_16G,
+} device_range;         // this is only used to control the switch, dont care about numerical values
+
+
+
+
+
 /* I2C and device configuration */
 
 esp_err_t bus_init(void);
@@ -47,7 +57,15 @@ esp_err_t device_read_id(void);
 
 esp_err_t device_wake(void);  //chip needs to be awake to read sensors
 
-esp_err_t device_read_device_sensitivity_and_range(unsigned *range, unsigned *sensitivity);
+/**
+ * @brief Set the device range which sets the device sensitivity which is the parameter used to produced the scaled output
+ *
+ * @param range Requested full-scale measurement range.
+ * @return ESP_OK on success, otherwise an error code.
+ */
+esp_err_t device_set_range(device_range range);
+
+esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity);
 
 esp_err_t device_configure_sampling(void);
 

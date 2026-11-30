@@ -49,12 +49,16 @@ esp_err_t accel_reading_test(void)
     Check when board is turned upside down, Z = approx -1g, X and Y similar to before
     */
 
-    /* First report range and sensitivity */
+    // set sensitivity (range)
+
+    ESP_ERROR_CHECK(device_set_range(PLUS_MINUS_2G));
+
+    /* Then report range and sensitivity */
 
     unsigned device_range;
     unsigned device_sensitivity;
 
-    ESP_ERROR_CHECK(device_read_device_sensitivity_and_range(&device_range, &device_sensitivity));
+    ESP_ERROR_CHECK(device_read_sensitivity_and_range(&device_range, &device_sensitivity));
 
     ESP_LOGI(TAG, "Accelerometer range: ±%u g", device_range);
     ESP_LOGI(TAG, "Accelerometer sensitivity: %u LSB/g", device_sensitivity);

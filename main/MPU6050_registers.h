@@ -43,6 +43,15 @@ extern "C"
 #define MPU6050_FIFO_ENABLE (1U << 6)       // Enable FIFO hardware
 #define MPU6050_ACCEL_FIFO_ENABLE (1U << 3) // Enable accelerometer FIFO writes
 
+// Bit mask for acceleometer range
+#define AFS_SEL_MASK (3U << 3)
+
+// Bit values for accelerometer range
+#define AFS_SEL_2G   (0U << 3)
+#define AFS_SEL_4G   (1U << 3)
+#define AFS_SEL_8G   (2U << 3)
+#define AFS_SEL_16G  (3U << 3)
+
 #ifdef __cplusplus
 }
 #endif
