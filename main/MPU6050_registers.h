@@ -52,6 +52,21 @@ extern "C"
 #define AFS_SEL_8G   (2U << 3)
 #define AFS_SEL_16G  (3U << 3)
 
+// Bit mask for DLPF bandwidth configuration
+#define DLPF_CFG_MASK (0x07U) // ie 000111
+
+// DPLF bandwidth values
+
+#define DLPF_BW_260_HZ  (0x00)
+#define DLPF_BW_184_HZ  (0x01)
+#define DLPF_BW_94_HZ   (0x02)
+#define DLPF_BW_44_HZ   (0x03)
+#define DLPF_BW_21_HZ   (0x04)
+#define DLPF_BW_10_HZ   (0x05)
+#define DLPF_BW_5_HZ    (0x06)
+
+
+
 #ifdef __cplusplus
 }
 #endif

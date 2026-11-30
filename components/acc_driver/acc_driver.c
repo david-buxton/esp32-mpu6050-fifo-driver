@@ -270,42 +270,103 @@ esp_err_t device_wake(void)
 
     }
 
-esp_err_t device_configure_sampling(void)
+esp_err_t device_configure_sampling(unsigned frequency_hz, device_bandwidth bandwidth)
     {
-        /*
-        CONFIG sets and configures the filter bandwidth
 
-        Note that bandwidth should be < fs/2 to reduce aliasing
-        ie the highest frequency you can sample should not be aliased
+      /* Configure bandwidth first */
 
-        NB I2C transfer speed and sensor sample rate are two independent settings
+      if (bandwidth < BANDWIDTH_5_HZ || bandwidth > BANDWIDTH_260_HZ) {
+          return ESP_ERR_INVALID_ARG;
+      }
 
-        Sensor produces bytes at MPU6050_BYTES_PER_SAMPLE bytes per cycle (X = 2, Y = 2, Z = 2)
-        Sensor cycles at fs per second
-        So eg sensor produces 600 bytes per second into FIFO
+      uint8_t data_buffer;  // Read the register
 
-        Hence FIFO will fill in 1024/600 = 1.7 seconds approx
+      esp_err_t ret = register_read(
+          CONFIG,
+          &data_buffer,
+          sizeof(data_buffer));
 
-        Hence we have (each byte is accompanied by ack/nack bit):
+      if (ret != ESP_OK) {
+          return ret;
+      }
 
-        I2C byte transfer rate out of FIFO = 100kHz/9 bits = 11 kbytes/second approx
+      uint8_t result = data_buffer & ~DLPF_CFG_MASK; // Clear DLPF_CFG[2:0] only
 
-        NB the additional I2C overhead will reduce this further
+      uint8_t dlpf_cfg;
 
-        device_configure_sampling enables and configures low pass filter
-        For example:
-        0x02 = 94 Hz
-        0x03 = 44 Hz
-        0x04 = 21 Hz
-        0x06 = 5 Hz
-        */
-        esp_err_t ret = register_write(CONFIG, 0x03);
-        if (ret != ESP_OK) {
-        return ret;
-        }
+          switch (bandwidth) {
+      case BANDWIDTH_260_HZ:
+          dlpf_cfg = result | DLPF_BW_260_HZ;
+          break;
+      case BANDWIDTH_184_HZ:
+          dlpf_cfg = result | DLPF_BW_184_HZ;
+          break;
+      case BANDWIDTH_94_HZ:
+          dlpf_cfg = result | DLPF_BW_94_HZ;
+          break;
+      case BANDWIDTH_44_HZ:
+          dlpf_cfg = result | DLPF_BW_44_HZ;
+          break;
+      case BANDWIDTH_21_HZ:
+          dlpf_cfg = result | DLPF_BW_21_HZ;
+          break;
+      case BANDWIDTH_10_HZ:
+          dlpf_cfg = result | DLPF_BW_10_HZ;
+          break
+      case BANDWIDTH_5_HZ:
+          dlpf_cfg = result | DLPF_BW_5_HZ;
+          break
 
-        return register_write(SMPLRT_DIV, 0x09);  //Set the sampling frequency fs, to 100 Hz via fs = 1000/(1+SMPLRT_DIV)
+      default:
+          return ESP_ERR_INVALID_ARG;
+
+    esp_err_t ret = register_write(CONFIG, dlpf_cfg);  // now write the bits
+    if (ret != ESP_OK) {
+    return ret;
     }
+
+    /* Now configure sampling frequency */
+
+    // for the acceleometer, Fs = 1000/(1+SMPLRT_DIV)
+
+    // SMPLRT_DIV = (1000/Fs) - 1
+
+
+
+
+
+
+
+
+
+}
+
+
+
+
+
+
+
+
+
+
+        return register_write(SMPLRT_DIV, 0x09);  //Set the sampling frequency fs, to 100 Hz via fs = Fi/(1+SMPLRT_DIV).
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 esp_err_t device_set_range(device_range range)
 {
@@ -313,8 +374,7 @@ esp_err_t device_set_range(device_range range)
         return ESP_ERR_INVALID_ARG;
     }
 
-    // Read the register
-    uint8_t data_buffer;
+    uint8_t data_buffer;  // Read the register
 
     esp_err_t ret = register_read(
         ACCEL_CONFIG,
@@ -325,8 +385,7 @@ esp_err_t device_set_range(device_range range)
         return ret;
     }
 
-    // Clear bits 3 and 4
-    uint8_t result = data_buffer & ~AFS_SEL_MASK;
+    uint8_t result = data_buffer & ~AFS_SEL_MASK; // Clear bits 3 and 4 only
     uint8_t afs_sel;
 
     switch (range) {
@@ -350,9 +409,13 @@ esp_err_t device_set_range(device_range range)
             return ESP_ERR_INVALID_ARG;
     }
 
-    // Write result back into register
-    return register_write(ACCEL_CONFIG, afs_sel);
+
+    return register_write(ACCEL_CONFIG, afs_sel);  // Write result back into register
 }
+
+
+
+
 
 esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity)
     {
