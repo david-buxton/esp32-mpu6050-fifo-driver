@@ -51,7 +51,12 @@ static esp_err_t app_driver_init(void) // Initialise and configure the I2C inter
     if (ret != ESP_OK)
         return ret;
 
-    ret = device_configure_sampling();
+
+    unsigned fifo_sample_rate_hz = 500; // To do - investigate why 500 Hz fails. Also other values to be tested
+    //unsigned fifo_sample_rate_hz = 50;
+    device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
+
+    ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
     if (ret != ESP_OK)
         return ret;
 

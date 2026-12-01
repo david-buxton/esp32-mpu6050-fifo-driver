@@ -17,6 +17,8 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "math.h"
+
 static bool interrupt_gpio_configured = false;
 
 //I2C master bus specific configuration
@@ -270,10 +272,10 @@ esp_err_t device_wake(void)
 
     }
 
-esp_err_t device_configure_sampling(unsigned frequency_hz, device_bandwidth bandwidth)
+esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, device_bandwidth bandwidth)
     {
 
-      /* Configure bandwidth first */
+      /* Configure DLPF_CFG via requested bandwidth */
 
       if (bandwidth < BANDWIDTH_5_HZ || bandwidth > BANDWIDTH_260_HZ) {
           return ESP_ERR_INVALID_ARG;
@@ -312,56 +314,60 @@ esp_err_t device_configure_sampling(unsigned frequency_hz, device_bandwidth band
           break;
       case BANDWIDTH_10_HZ:
           dlpf_cfg = result | DLPF_BW_10_HZ;
-          break
+          break;
       case BANDWIDTH_5_HZ:
           dlpf_cfg = result | DLPF_BW_5_HZ;
-          break
-
+          break;
       default:
-          return ESP_ERR_INVALID_ARG;
+          return ESP_ERR_INVALID_ARG; // needs to have a more useful error message. // DLPF_CFG = 7 is reserved so not permitted
+        }
+    ret = register_write(CONFIG, dlpf_cfg);  // now write the bits
+    if (ret != ESP_OK) return ret;
 
-    esp_err_t ret = register_write(CONFIG, dlpf_cfg);  // now write the bits
-    if (ret != ESP_OK) {
-    return ret;
+    /* Configure the requested fifo rate */
+
+
+
+    if (fifo_rate_hz == NULL || *fifo_rate_hz == 0 ) {
+    return ESP_ERR_INVALID_ARG;
     }
 
-    /* Now configure sampling frequency */
-
-    // for the acceleometer, Fs = 1000/(1+SMPLRT_DIV)
-
-    // SMPLRT_DIV = (1000/Fs) - 1
+    // To do -
+    // accelerometer's internal sample rate is already fixed at 1000 Hz
+    //  Hence fifo rate should be limited to not more than this to prevent oversampling
 
 
+    // FIFO rate Rf = Fi/(1+SMPLRT_DIV)
+    // Hence SMPLRT_DIV = (Fi/Rf) - 1
+    // SMPLRT_DIV size is constrained so check if the requested FIFO rate
+    // means that SMPLRT_DIV is out of range
 
+    // Fi = 1kHz when the DLPF is enabled
+    // Fi = 8kHz when the DLPF is disabled (DLPF_CFG = 0 or 7)
 
+    uint16_t fi_hz;
 
-
-
-
-
-}
-
-
-
-
-
-
-
-
-
-
-        return register_write(SMPLRT_DIV, 0x09);  //Set the sampling frequency fs, to 100 Hz via fs = Fi/(1+SMPLRT_DIV).
+    if ((dlpf_cfg & DLPF_CFG_MASK) == 0) { // DLPF_CFG = 7 is filtered earlier
+        fi_hz = 8000;
+    } else {
+        fi_hz = 1000;
     }
 
+    // now try the user requested FIFO sample rate fifo_rate_hz
+
+    float internal_result = (fi_hz / (float)*fifo_rate_hz) - 1.0f;
+
+    if (internal_result < 0.0f || internal_result > 255.0f) {
+    return ESP_ERR_INVALID_ARG; // log an explanatory message would be better
+    }
+
+    uint8_t smplrt_div = (uint8_t)roundf(internal_result); // Round to the nearest integer divider before converting to uint8_t
+
+    return register_write(SMPLRT_DIV, smplrt_div);   // now write the result to the entire register
 
 
 
-
-
-
-
-
-
+    }
 
 
 
@@ -408,7 +414,6 @@ esp_err_t device_set_range(device_range range)
         default:
             return ESP_ERR_INVALID_ARG;
     }
-
 
     return register_write(ACCEL_CONFIG, afs_sel);  // Write result back into register
 }
