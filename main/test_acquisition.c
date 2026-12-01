@@ -105,7 +105,7 @@ esp_err_t fifo_drain_test(void)
     if (ret != ESP_OK)
         return ret;
 
-    // Accumulate approximately 300 bytes at 100 Hz
+    // Accumulate approximately eg 300 bytes at 100 Hz
     vTaskDelay(pdMS_TO_TICKS(500));
 
     // Read initial FIFO byte count
@@ -120,11 +120,16 @@ esp_err_t fifo_drain_test(void)
 
     if (fifo_count_initial % MPU6050_BYTES_PER_SAMPLE != 0)
     {
-        ESP_LOGW(TAG, "Partial sample bytes detected");
+        ESP_LOGW(TAG, "Partial samples detected");
     }
 
     // Allocate large buffer
-    uint8_t data[MPU6050_BYTES_PER_SAMPLE * 100];
+    //uint8_t data[MPU6050_BYTES_PER_SAMPLE * 400]; // was 100. this is this issue. this needs to be = 1024
+
+    uint8_t data[1024];
+    // this will be biggest fifo size which is arrived at by using highest fifo sampling frequency
+    // but if fifo does get this big it may well have overflowed but that is outside the scope of this test
+    // the characteristics of fifo limit the max amount of data this test has to read to 1024 bytes
 
     if (bytes_to_read == 0 || bytes_to_read > sizeof(data))
     {
@@ -144,7 +149,7 @@ esp_err_t fifo_drain_test(void)
     ESP_LOGI(TAG, "Bytes drained: %u", (unsigned)bytes_to_read);
 
     ESP_LOGI(TAG, "Remaining FIFO bytes: %u",
-             (unsigned)fifo_count_final); // Verify FIFO has largely emptied
+             (unsigned)fifo_count_final); // the MPU6050 continues writing new samples into the FIFO while is it being drained
 
     return ESP_OK;
 }

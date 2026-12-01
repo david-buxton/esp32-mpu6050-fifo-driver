@@ -292,6 +292,10 @@ esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, devic
           return ret;
       }
 
+      static const char *TAG = "MPU6050";
+
+      ESP_LOGI(TAG, "Original CONFIG: 0x%02X", data_buffer);
+
       uint8_t result = data_buffer & ~DLPF_CFG_MASK; // Clear DLPF_CFG[2:0] only
 
       uint8_t dlpf_cfg;
@@ -363,7 +367,44 @@ esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, devic
 
     uint8_t smplrt_div = (uint8_t)roundf(internal_result); // Round to the nearest integer divider before converting to uint8_t
 
-    return register_write(SMPLRT_DIV, smplrt_div);   // now write the result to the entire register
+    //return register_write(SMPLRT_DIV, smplrt_div);   // now write the result to the entire register
+
+    // below is altered for debugging
+
+
+    ret = register_write(SMPLRT_DIV, smplrt_div);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    /* Read back hardware registers */
+    uint8_t config_readback;
+    uint8_t divider_readback;
+
+    ret = register_read(CONFIG, &config_readback, 1);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    ret = register_read(SMPLRT_DIV, &divider_readback, 1);
+    if (ret != ESP_OK) {
+        return ret;
+    }
+
+    ESP_LOGI(TAG, "CONFIG: 0x%02X", config_readback);
+    ESP_LOGI(TAG, "DLPF_CFG: %u", config_readback & DLPF_CFG_MASK);
+    ESP_LOGI(TAG, "SMPLRT_DIV: %u", divider_readback);
+
+    return ESP_OK;
+
+
+
+
+
+
+
+
+
 
 
 

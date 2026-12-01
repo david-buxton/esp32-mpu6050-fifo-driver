@@ -20,11 +20,18 @@ extern "C"
 #define TEST_FIFO_DRAIN 3
 #define TEST_FIFO_OVERFLOW 4
 
-#define ACTIVE_TEST TEST_ACCEL_READING // Test 1 — Accelerometer reading
+//#define ACTIVE_TEST TEST_NONE // Normal operation (no tests)
+//#define ACTIVE_TEST TEST_ACCEL_READING // Test 1 — Accelerometer reading
 //#define ACTIVE_TEST TEST_FIFO_ACCUMULATION  // Test 2 — FIFO accumulation
 //#define ACTIVE_TEST TEST_FIFO_DRAIN // Test 3 — FIFO drain
-//#define ACTIVE_TEST TEST_FIFO_OVERFLOW  // Test 4 — FIFO overflow and recovery
-//#define ACTIVE_TEST TEST_NONE // Normal operation (no tests)
+#define ACTIVE_TEST TEST_FIFO_OVERFLOW  // Test 4 — FIFO overflow and recovery
+
+
+
+
+
+
+
 
 esp_err_t accel_reading_test(void);
 
@@ -36,6 +43,11 @@ isolates the FIFO functionality itself from reading it
 
 Delay reading for 500 ms. At 100 Hz check FIFO filled with approximately 300 bytes
 ie 100 Hz × 0.5 seconds × 6 bytes = 300 bytes
+
+Or at 500Hz fifo sample rate we get 1500 bytes
+
+
+
 */
 
 esp_err_t fifo_drain_test(void);

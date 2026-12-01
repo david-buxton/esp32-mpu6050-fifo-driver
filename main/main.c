@@ -52,7 +52,7 @@ static esp_err_t app_driver_init(void) // Initialise and configure the I2C inter
         return ret;
 
 
-    unsigned fifo_sample_rate_hz = 500; // To do - investigate why 500 Hz fails. Also other values to be tested
+    unsigned fifo_sample_rate_hz = 1000;
     //unsigned fifo_sample_rate_hz = 50;
     device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
@@ -75,7 +75,7 @@ void app_main(void)
     ESP_ERROR_CHECK(fifo_accumulation_count_test()); // acquisition task must not be active for this test
 
 #elif ACTIVE_TEST == TEST_FIFO_DRAIN
-    ESP_ERROR_CHECK(fifo_drain_test());
+    ESP_ERROR_CHECK(fifo_drain_test()); // this also enables fifo
 
 #elif ACTIVE_TEST == TEST_FIFO_OVERFLOW
     ESP_ERROR_CHECK(device_enable_fifo());
@@ -85,6 +85,21 @@ void app_main(void)
 #elif ACTIVE_TEST == TEST_NONE
     ESP_ERROR_CHECK(device_enable_fifo());
     ESP_ERROR_CHECK(device_interrupt_init());
+
+
+    /*
+    TEST_ACCEL_READING -  OK
+    TEST_FIFO_ACCUMULATION - OK
+    TEST_FIFO_DRAIN - errors, partial sample bytes detected
+    TEST_FIFO_OVERFLOW - FIFO count not divisible by 6 error
+    TEST_NONE - I2C and FIFO count not divisible by 6 errors
+
+
+
+
+
+    */
+
 
 #else
 #error "Invalid test selection"
