@@ -50,16 +50,75 @@ void run_all_tests(void)
 }
 
 
+/* Test functions */
+
+
+
+
+
+
 esp_err_t accel_reading_test(void)
 {
 
-    /*
-    Check the reading returns reasonable values with the sensor lying flat. eg:
-    X=0.022 g Y=0.003 g Z=0.977 g
-    ie Z is approximately 1g, consistent with the sensor lying flat.
-    Check X and Y show small variations, as expected from sensor noise.
-    Check when board is turned upside down, Z = approx -1g, X and Y similar to before
-    */
+
+
+
+    typedef struct
+    {
+    int range_setting;
+    unsigned expected_range;
+    unsigned expected_sensitivity;
+    } range_test_t;
+
+
+    static const range_test_t range_tests[] = // ie an array of that type
+    {
+    {PLUS_MINUS_16G, 16, 2048},
+    {PLUS_MINUS_8G,   8, 4096},
+    {PLUS_MINUS_4G,   4, 8192},
+    {PLUS_MINUS_2G,   2, 16384}
+
+    };
+
+    for (size_t i = 0; i < sizeof(range_tests) / sizeof(range_tests[0]); i++) // loop through each range setting
+    {
+
+          esp_err_t ret = device_set_range(range_tests[i].range_setting);
+          if (ret != ESP_OK) return ret;
+
+          unsigned device_range;
+          unsigned device_sensitivity;
+
+          ret = device_read_sensitivity_and_range(&device_range, &device_sensitivity);
+          if (ret != ESP_OK) return ret;
+
+          // Verify range and corresponding sensitivity
+
+          if (device_range != device_sensitivity)
+          {
+
+
+            // function body;
+            ESP_LOGE(TAG, "Range or sensitivity mismatch");
+            return ESP_FAIL;
+
+
+          }
+
+          // now take a reading after a short pause
+
+
+
+    /////////////////////////////////////////////////
+
+
+
+
+
+
+
+
+
 
     // set sensitivity (range)
 
@@ -90,6 +149,11 @@ esp_err_t accel_reading_test(void)
 
     return ESP_OK;
 }
+
+
+
+
+
 
 esp_err_t fifo_drain_test(void)
 

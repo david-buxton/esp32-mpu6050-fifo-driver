@@ -41,8 +41,27 @@ typedef struct
 */
 
 
+/* Test functions */
 
+/*
+accel_reading_test checks the reading returns reasonable values with the sensor lying flat. eg:
+X=0.022 g Y=0.003 g Z=0.977 g
+ie Z is approximately 1g, consistent with the sensor lying flat.
+Check X and Y show small variations, as expected from sensor noise.
+Check when board is turned upside down, Z = approx -1g, X and Y similar to before
 
+Cycle through all four accelerometer ranges and verify that the correct range and sensitivity are returned.
+
+ie
+
+±2g = 16,384 LSB/g
+±4g = 8,192 LSB/g
+±8g = 4,096 LSB/g
+±16g = 2,048 LSB/g
+
+Verify that the measured acceleration in g remains approximately the same regardless of the selected range.
+
+*/
 esp_err_t accel_reading_test(void);
 
 
@@ -57,10 +76,13 @@ isolates the FIFO functionality itself from reading it
 Delay reading for 500 ms. At 100 Hz check FIFO filled with approximately 300 bytes
 ie 100 Hz × 0.5 seconds × 6 bytes = 300 bytes
 
-Or at 500Hz fifo sample rate we get 1500 bytes
+Or at 500Hz fifo sample rate we get 300 bytes at 100ms
+etc
+etc
+etc
 
 */
-//esp_err_t fifo_accumulation_count_test(void);   // This test not used at present
+//esp_err_t fifo_accumulation_count_test(void);
 
 
 
@@ -94,14 +116,54 @@ Revisit during I2C fault recovery and stress testing.
 esp_err_t fifo_drain_test(void);
 
 
-
-
-
-esp_err_t fifo_overflow_test(void);
 /*
 fifo_overflow_test: samples generated >1024 bytes (~1.7 seconds at 100 Hz).
 Confirm overflow detection and recovery.
 */
+esp_err_t fifo_overflow_test(void);
+
+
+
+
+
+
+
+
+/*
+
+The invalid argument test deliberately pass invalid arguments into public driver functions.
+
+Examples include:
+- A NULL pointer.
+- An invalid accelerometer range.
+- An invalid bandwidth setting.
+- A requested sample rate of 0 Hz.
+- A requested sample rate above your driver's 1,000 Hz limit.
+
+*/
+
+
+
+/*
+
+The Bandwidth configuration test Cycle through all seven DLPF bandwidth settings and
+veryify register configuration:
+
+or each setting:
+- Configure the bandwidth.
+- Read back the CONFIG register.
+- Verify that the DLPF_CFG bits match the requested setting.
+
+*/
+
+
+
+
+
+
+
+
+
 
 #ifdef __cplusplus
 }
