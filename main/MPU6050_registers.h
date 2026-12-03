@@ -23,7 +23,7 @@ extern "C"
 
 #define USER_CTRL 0x6A
 #define FIFO_EN 0x23
-#define FIFO_COUNTH 0x72
+#define FIFO_COUNTH 0x72  // needs to be renamed FIFO_COUNT_H
 #define FIFO_R_W 0x74
 #define INT_STATUS 0x3A
 

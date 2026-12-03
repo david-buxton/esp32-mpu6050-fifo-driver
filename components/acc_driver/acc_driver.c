@@ -177,7 +177,7 @@ static esp_err_t register_read( // Read one or more consecutive register bytes.
         sizeof(register_address),
         buffer,
         length,
-        1000);
+        1000); //ms
     }
 
 esp_err_t access_register_read( // public helper for testing functionality
@@ -667,3 +667,32 @@ esp_err_t configure_interrupt_gpio(void) // Configure esp32 pin GPIO27 to detect
 
         return ESP_OK;
     }
+
+
+
+esp_err_t device_read_g_acc_3_axis(g_acc_3_axis_sample *sample, unsigned sensitivity)
+{
+
+    if (sample == NULL || sensitivity == 0)
+    {
+        return ESP_ERR_INVALID_ARG;
+    }
+
+    uint8_t data[MPU6050_BYTES_PER_SAMPLE];
+
+    esp_err_t ret = access_register_read(ACCEL_XOUT_H, data, sizeof(data));
+    if (ret != ESP_OK)
+        return ret;
+
+    for (int i = 0; i < 3; i++)
+    {
+
+        // Combine two bytes into a signed 16-bit integer
+        int16_t raw_reading = (int16_t)((data[2 * i] << 8) | data[2 * i + 1]);
+
+        // Convert raw reading into g
+        sample->axis_reading[i] = (float)raw_reading / sensitivity; // g = raw reading / sensitivity
+    }
+
+    return ESP_OK;
+}

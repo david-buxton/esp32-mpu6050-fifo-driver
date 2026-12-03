@@ -5,7 +5,23 @@
 #include "esp_log.h"
 #include "test_acquisition.h"
 
+//#include "freertos/FreeRTOS.h" // for debugging i2c issue
+//#include "freertos/task.h"      // for debugging i2c issue
+//#include "esp_system.h" // for debugging i2c issue
+//#include "esp_attr.h" // for debugging i2c issue
+
+//RTC_NOINIT_ATTR static unsigned iterations;
+//RTC_NOINIT_ATTR static unsigned passed;
+//RTC_NOINIT_ATTR static unsigned failed;
+
+
 static const char *TAG = "MPU6050";
+
+
+
+
+
+
 
 #if ACTIVE_TEST == TEST_NONE || ACTIVE_TEST == TEST_FIFO_OVERFLOW
 
@@ -31,6 +47,9 @@ static esp_err_t device_interrupt_init(
 }
 
 #endif
+
+
+
 
 static esp_err_t app_driver_init(void) // Initialise and configure the I2C interface and hardware
 {
@@ -63,45 +82,74 @@ static esp_err_t app_driver_init(void) // Initialise and configure the I2C inter
     return ESP_OK;
 }
 
+
+
+
+
+static const test_case_t tests[] =
+{
+    {"Accelerometer reading", accel_reading_test},
+    {"FIFO drain test", fifo_drain_test},
+    {"FIFO overflow test", fifo_overflow_test},
+
+};
+
+
+
+void run_all_tests(void)
+{
+    unsigned passed = 0;
+    unsigned failed = 0;
+
+    size_t num_tests = sizeof(tests) / sizeof(tests[0]);
+
+    for (size_t i = 0; i < num_tests; i++)
+    {
+        ESP_LOGI(TAG, "Running: %s", tests[i].name);
+
+        esp_err_t ret = tests[i].test_function();
+
+        if (ret == ESP_OK)
+        {
+            passed++;
+            ESP_LOGI(TAG, "PASS");
+        }
+        else
+        {
+            failed++;
+            ESP_LOGE(TAG, "FAIL: %s", esp_err_to_name(ret));
+        }
+    }
+
+    ESP_LOGI(TAG, "Testing complete");
+    ESP_LOGI(TAG, "Passed: %u", passed);
+    ESP_LOGI(TAG, "Failed: %u", failed);
+}
+
+
+
 void app_main(void)
 {
+
+      //if (esp_reset_reason() != ESP_RST_SW)  //i2c issue debuggin
+    //{
+      //iterations = 0;
+      //passed = 0;
+      //failed = 0;
+    //}
+
+
+
     ESP_LOGI(TAG, "Initialisation");
     ESP_ERROR_CHECK(app_driver_init());
 
-#if ACTIVE_TEST == TEST_ACCEL_READING
-    ESP_ERROR_CHECK(accel_reading_test());
-
-#elif ACTIVE_TEST == TEST_FIFO_ACCUMULATION
-    ESP_ERROR_CHECK(fifo_accumulation_count_test()); // acquisition task must not be active for this test
-
-#elif ACTIVE_TEST == TEST_FIFO_DRAIN
-    ESP_ERROR_CHECK(fifo_drain_test()); // this also enables fifo
-
-#elif ACTIVE_TEST == TEST_FIFO_OVERFLOW
-    ESP_ERROR_CHECK(device_enable_fifo());
-    ESP_ERROR_CHECK(device_interrupt_init());
-    ESP_ERROR_CHECK(fifo_overflow_test());
-
-#elif ACTIVE_TEST == TEST_NONE
-    ESP_ERROR_CHECK(device_enable_fifo());
-    ESP_ERROR_CHECK(device_interrupt_init());
-
-
-    /*
-    TEST_ACCEL_READING -  OK
-    TEST_FIFO_ACCUMULATION - OK
-    TEST_FIFO_DRAIN - errors, partial sample bytes detected
-    TEST_FIFO_OVERFLOW - FIFO count not divisible by 6 error
-    TEST_NONE - I2C and FIFO count not divisible by 6 errors
+    run_all_tests();
 
 
 
 
 
-    */
 
 
-#else
-#error "Invalid test selection"
-#endif
+
 }

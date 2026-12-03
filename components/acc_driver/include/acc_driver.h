@@ -129,6 +129,14 @@ esp_err_t device_suspend_acquisition(void);
 
 esp_err_t device_resume_acquisition(void);
 
+/* Reading sensor data */
+
+esp_err_t device_read_g_acc_3_axis(g_acc_3_axis_sample *sample, unsigned sensitivity);
+
+
+
+
+
 #ifdef __cplusplus
 }
 #endif

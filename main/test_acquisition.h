@@ -14,28 +14,41 @@ extern "C"
 #include <stddef.h>
 #include <stdint.h>
 
+
+// test runner
+
+typedef struct
+{
+    const char *name;
+    esp_err_t (*test_function)(void);
+} test_case_t;
+
+
+#define CONFIG_MPU6050_RUN_TESTS 0 // activate for tests
+
+/*
 #define TEST_NONE 0
 #define TEST_ACCEL_READING 1
 #define TEST_FIFO_ACCUMULATION 2
 #define TEST_FIFO_DRAIN 3
 #define TEST_FIFO_OVERFLOW 4
 
-//#define ACTIVE_TEST TEST_NONE // Normal operation (no tests)
-//#define ACTIVE_TEST TEST_ACCEL_READING // Test 1 — Accelerometer reading
-//#define ACTIVE_TEST TEST_FIFO_ACCUMULATION  // Test 2 — FIFO accumulation
-//#define ACTIVE_TEST TEST_FIFO_DRAIN // Test 3 — FIFO drain
-#define ACTIVE_TEST TEST_FIFO_OVERFLOW  // Test 4 — FIFO overflow and recovery
-
-
-
-
+#define ACTIVE_TEST TEST_ACCEL_READING // ok
+#define ACTIVE_TEST TEST_FIFO_ACCUMULATION // not tested
+#define ACTIVE_TEST TEST_FIFO_DRAIN  // TODO: Investigate intermittent I2C NACK and software timeout errors
+#define ACTIVE_TEST TEST_FIFO_OVERFLOW  // not tested
+#define ACTIVE_TEST TEST_NONE   // not tested
+*/
 
 
 
 
 esp_err_t accel_reading_test(void);
 
-esp_err_t fifo_accumulation_count_test(void);
+
+
+
+
 /*
 For fifo_accumulation_count_test test, in contrast to the test below,
 I will read FIFO_COUNT rather than the actual data as this approach
@@ -46,21 +59,43 @@ ie 100 Hz × 0.5 seconds × 6 bytes = 300 bytes
 
 Or at 500Hz fifo sample rate we get 1500 bytes
 
-
-
 */
+//esp_err_t fifo_accumulation_count_test(void);   // This test not used at present
 
-esp_err_t fifo_drain_test(void);
+
+
+
+
+
+
 /*
-Commence FIFO filling
-Record number of bytes in FIFO via FIFO_R_W
-Read that many bytes out of FIFO (should be no partial bytes, MPU6050 writes complete 6-byte XYZ samples into FIFO)
-Check all the bytes were read correctly
-NB interrupts are disabled here else acquisition task will compete with fifo drain test
+The purpose of fifo_drain_test is to read a number of complete samples from FIFO
 
-Could also then do a further read of FIFO to check bytes remaining are
-consistent with time taken for the drain test
+At the maximum FIFO sample rate of 1 kHz:
+Time to fill FIFO = 1,024 / 6,000 = 170.7 ms.
+Hence delay is chosen not to overflow FIFO
+At 1 kHz, approximately 600 bytes will accumulate
+
+Interrupts are disabled here else acquisition task will compete with fifo drain test
+
+If this function is used outside a isolated test,
+reset FIFO afterwards to ensure that normal acquisition starts with correctly aligned samples.
+
+A further read of FIFO could be performed to check the subsequent bytes accumulated during the
+drain test are consistent with the drain test sampling frequency and time
+
+TODO: Investigate intermittent I2C NACK and software timeout errors
+observed during FIFO drain testing and subsequent FIFO count reads.
+Completed 100 consecutive software reboot tests at 1 kHz with
+zero failures. Issue currently not reproducible; root cause unknown.
+Revisit during I2C fault recovery and stress testing.
+
 */
+esp_err_t fifo_drain_test(void);
+
+
+
+
 
 esp_err_t fifo_overflow_test(void);
 /*
