@@ -12,6 +12,7 @@ extern "C" {
 #include "MPU6050_registers.h"
 #include <stdint.h>
 #include <stddef.h>
+#include <stdbool.h>
 
 /*
 
@@ -107,19 +108,23 @@ esp_err_t access_register_read(  //public helper for testing
 
 /* FIFO buffer configuration */
 
+esp_err_t device_disable_fifo(void);
+
 esp_err_t device_enable_fifo(void);
 
 esp_err_t device_count_fifo_bytes(uint16_t *byte_count);
 
 esp_err_t device_read_multiple_fifo_samples(size_t count, accel_3_axis_sample *sample);
 
-esp_err_t check_and_reset_FIFO_overflow(void);
+esp_err_t check_and_reset_FIFO_overflow(bool *overflow_detected);
 
 /* Interrupt configuration */
 
 esp_err_t configure_interrupt_gpio(void);
 
 esp_err_t device_start_acquisition_task(void);
+
+esp_err_t device_interrupt_init(void);
 
 esp_err_t device_enable_interrupt(void);
 
@@ -132,10 +137,6 @@ esp_err_t device_resume_acquisition(void);
 /* Reading sensor data */
 
 esp_err_t device_read_g_acc_3_axis(g_acc_3_axis_sample *sample, unsigned sensitivity);
-
-
-
-
 
 #ifdef __cplusplus
 }

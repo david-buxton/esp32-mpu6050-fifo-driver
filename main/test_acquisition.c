@@ -14,8 +14,8 @@ static const char *TAG = "TEST";
 static const test_case_t tests[] =
 {
     {"Accelerometer reading", accel_reading_test}, // each test function itself calls directly any other functionality needed
-    {"FIFO drain test", fifo_drain_test},
     {"FIFO overflow test", fifo_overflow_test},
+    {"Accumulation test", fifo_accumulation_test},
 
 };
 
@@ -52,206 +52,215 @@ void run_all_tests(void)
 
 /* Test functions */
 
-
-
-
-
-
 esp_err_t accel_reading_test(void)
 {
 
-
-
+    // Improvements to this function:
+    // 1. Use the actual range enum type instead of int
+    // 2. Log the measured Z acceleration if and when a test fails
+    // 3. Restore the default ±2g range even if a test fails prematurely.
 
     typedef struct
     {
-    int range_setting;
-    unsigned expected_range;
-    unsigned expected_sensitivity;
+        int range_setting;
+        unsigned expected_range;
+        unsigned expected_sensitivity;
     } range_test_t;
 
-
-    static const range_test_t range_tests[] = // ie an array of that type
+    static const range_test_t range_tests[] =
     {
-    {PLUS_MINUS_16G, 16, 2048},
-    {PLUS_MINUS_8G,   8, 4096},
-    {PLUS_MINUS_4G,   4, 8192},
-    {PLUS_MINUS_2G,   2, 16384}
+        {PLUS_MINUS_16G, 16, 2048},
+        {PLUS_MINUS_8G,   8, 4096},
+        {PLUS_MINUS_4G,   4, 8192},
+        {PLUS_MINUS_2G,   2, 16384} // MPU6050 defaults to ±2g after power-on or a full device reset
 
     };
 
-    for (size_t i = 0; i < sizeof(range_tests) / sizeof(range_tests[0]); i++) // loop through each range setting
+    for (size_t i = 0; i < sizeof(range_tests) / sizeof(range_tests[0]); i++)
     {
 
-          esp_err_t ret = device_set_range(range_tests[i].range_setting);
-          if (ret != ESP_OK) return ret;
+        esp_err_t ret = device_set_range(range_tests[i].range_setting);
+        if (ret != ESP_OK) return ret;
 
-          unsigned device_range;
-          unsigned device_sensitivity;
+        unsigned device_range;
+        unsigned device_sensitivity;
 
-          ret = device_read_sensitivity_and_range(&device_range, &device_sensitivity);
-          if (ret != ESP_OK) return ret;
+        ret = device_read_sensitivity_and_range(&device_range, &device_sensitivity);
+        if (ret != ESP_OK) return ret;
 
-          // Verify range and corresponding sensitivity
+        // Verify range and corresponding sensitivity
 
-          if (device_range != device_sensitivity)
-          {
+        if (device_range != range_tests[i].expected_range ||
+            device_sensitivity != range_tests[i].expected_sensitivity)
+        {
 
-
-            // function body;
             ESP_LOGE(TAG, "Range or sensitivity mismatch");
             return ESP_FAIL;
 
+        }
 
-          }
+        ESP_LOGI(TAG, "Range: ±%u g, Sensitivity: %u LSB/g",
+                 device_range, device_sensitivity);
 
-          // now take a reading after a short pause
+        // now take a single 3 axis g reading after a short pause
 
+        vTaskDelay(pdMS_TO_TICKS(200));
 
+        g_acc_3_axis_sample reading;
 
-    /////////////////////////////////////////////////
+        ret = device_read_g_acc_3_axis(&reading, device_sensitivity);
+        if (ret != ESP_OK) return ret;
 
+        // Verify that the Z measured acceleration remains approximately 1g regardless of the selected range
+        // which is consistent with the sensor lying flat.
+        // Could also check all three axes ie the acceleration magnitude
 
+        if (reading.axis_reading[2] < 0.9f ||
+            reading.axis_reading[2] > 1.1f)
+        {
+            ESP_LOGE(TAG, "Z-axis reading outside acceptable tolerance");
+            return ESP_FAIL;
+        }
 
-
-
-
-
-
-
-
-    // set sensitivity (range)
-
-    esp_err_t ret = device_set_range(PLUS_MINUS_2G);
-    if (ret != ESP_OK) return ret;
-
-    /* Then report range and sensitivity */
-
-    unsigned device_range;
-    unsigned device_sensitivity;
-
-    ret = device_read_sensitivity_and_range(&device_range, &device_sensitivity);
-    if (ret != ESP_OK) return ret;
-
-
-    ESP_LOGI(TAG, "Accelerometer range: ±%u g", device_range);
-    ESP_LOGI(TAG, "Accelerometer sensitivity: %u LSB/g", device_sensitivity);
-
-    /* Then single 3 axis g read */
-
-    g_acc_3_axis_sample reading;
-
-    ret = device_read_g_acc_3_axis(&reading, device_sensitivity);
-    if (ret != ESP_OK) return ret;
-
-    ESP_LOGI("Test result", "X=%.3f g Y=%.3f g Z=%.3f g", reading.axis_reading[0], reading.axis_reading[1],
-             reading.axis_reading[2]);
-
-    return ESP_OK;
-}
-
-
-
-
-
-
-esp_err_t fifo_drain_test(void)
-
-{
-    uint16_t fifo_count_pre_drain;
-    uint16_t fifo_count_post_drain;
-
-    esp_err_t ret = device_enable_fifo();
-    if (ret != ESP_OK) return ret;
-
-    vTaskDelay(pdMS_TO_TICKS(100));
-
-    ret = device_count_fifo_bytes(&fifo_count_pre_drain);
-    if (ret != ESP_OK) return ret;
-
-    ESP_LOGI(TAG, "Initial FIFO bytes pre drain test: %u", (unsigned)fifo_count_pre_drain);
-
-    //we drain bytes in samples only ie total bytes minus any bytes outside a sample
-    size_t bytes_in_samples = fifo_count_pre_drain - (fifo_count_pre_drain % MPU6050_BYTES_PER_SAMPLE);
-
-
-    // MPU6050 updates FIFO count in complete 6-byte sample increments
-    //if (bytes_in_samples != fifo_count_pre_drain)
-    //{
-    //ESP_LOGW(TAG, "FIFO contains %u leftover bytes",
-             //(unsigned)(fifo_count_pre_drain - bytes_in_samples));
-    //}
-
-
-
-    uint8_t data[1024];
-
-    ESP_LOGI(TAG, "Checking bytes_in_samples");
-
-    if (bytes_in_samples == 0 || bytes_in_samples > sizeof(data))
-    {
-        return ESP_FAIL;
     }
-    ESP_LOGI(TAG, "access_register_read");
-
-    ret = access_register_read(FIFO_R_W, data, bytes_in_samples);
-    if (ret != ESP_OK) return ret;
-
-    ESP_LOGI(TAG, "FIFO bytes drained: %u", (unsigned)bytes_in_samples);
-
-    // put a delay here?
-
-    ret = device_count_fifo_bytes(&fifo_count_post_drain); // error
-    if (ret != ESP_OK) return ret;
-
-    ESP_LOGI(TAG, "FIFO byte count post drain test: %u",
-             (unsigned)fifo_count_post_drain);
 
     return ESP_OK;
+
 }
 
+esp_err_t fifo_accumulation_test(void)
+{
+    typedef struct
+    {
+        unsigned sample_rate_hz;
+        unsigned delay_ms;
+        unsigned expected_bytes;
+    } accumulation_test_t;
+
+    static const accumulation_test_t accumulation_tests[] =
+    {
+        {50, 100, 30},
+        {200,   100, 120},
+        {1000,   100, 600}
+
+    };
 
 
 
+    // perform all tests
+    for (size_t i = 0; i < sizeof(accumulation_tests) / sizeof(accumulation_tests[0]); i++)
+    {
+
+      esp_err_t ret = device_enable_fifo();         // enable fifo
+      if (ret != ESP_OK) return ret;
+
+      device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
+
+      unsigned fifo_sample_rate_hz = accumulation_tests[i].sample_rate_hz;
+
+      ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
+      if (ret != ESP_OK) return ret;
+
+       vTaskDelay(pdMS_TO_TICKS(accumulation_tests[i].delay_ms)); // accumulate samples
+
+       uint16_t fifo_count;
+
+        ret = device_count_fifo_bytes(&fifo_count);
+        if (ret != ESP_OK)
+        {
+        device_disable_fifo();
+        return ret;
+        // Ideally, also log any failure of device_disable_fifo()
+        }
 
 
+       // Calculate tolerance (10%, minimum 6 bytes)
+        unsigned expected_bytes = accumulation_tests[i].expected_bytes;
+        unsigned tolerance = expected_bytes / 10;
+
+        if (tolerance < 6)
+        {
+            tolerance = 6; // need validating on the hardware.
+        }
+
+        ESP_LOGI(TAG, "Sample rate: %u Hz, Expected: %u bytes, Actual: %u bytes",
+                 fifo_sample_rate_hz, expected_bytes, (unsigned)fifo_count);
+
+        // Verify FIFO accumulation
+        if (fifo_count < expected_bytes - tolerance ||
+            fifo_count > expected_bytes + tolerance)
+
+            {
+            ESP_LOGE(TAG, "FIFO accumulation outside acceptable tolerance");
+            ret = device_disable_fifo();
+            if (ret != ESP_OK) return ret;
+            return ESP_FAIL;
+        }
+
+        ret = device_disable_fifo();   // so subsequent tests start with the FIFO in a known inactive state.
+        if (ret != ESP_OK) return ret;
+
+            }
+
+              return ESP_OK;
+
+            }
 
 esp_err_t fifo_overflow_test(void)
-{
-    uint16_t fifo_count = 0;
+    {
 
-    ESP_LOGI(TAG, "Starting FIFO overflow test");
+      // Set up for the test
+      unsigned fifo_sample_rate_hz = 1000;
+      device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
-    esp_err_t ret = device_enable_fifo();
-    if (ret != ESP_OK) return ret;
+      esp_err_t ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
+      if (ret != ESP_OK)
+          return ret;
 
-    ret = device_interrupt_init();
-    if (ret != ESP_OK) return ret;
+      ret = device_enable_fifo();
+      if (ret != ESP_OK) return ret;
 
-    vTaskDelay(pdMS_TO_TICKS(500)); // Allow normal acquisition
+      bool overflowed = false;
 
-    ret = device_suspend_acquisition();
-    if (ret != ESP_OK) return ret;
+      // Commence the test
+      vTaskDelay(pdMS_TO_TICKS(500)); // accumulate readings so fifo overflows
 
-    ESP_LOGI(TAG, "Acquisition suspended for 3 seconds");
+      // Check the FIFO and reset
+      ret = check_and_reset_FIFO_overflow(&overflowed);
+      if (ret != ESP_OK) goto cleanup;
 
-    vTaskDelay(pdMS_TO_TICKS(3000)); // FIFO continues filling while task is suspended
+      // an overflow should have been detected
 
-    // report bytes in fifo
+      if (!overflowed)
+     {
+         ESP_LOGE(TAG, "Expected FIFO overflow was not detected");
+         ret = ESP_FAIL;
+         goto cleanup;
+     }
+
+     // Verify that the FIFO reset worked
+    uint16_t fifo_count;
+
     ret = device_count_fifo_bytes(&fifo_count);
-    if (ret != ESP_OK) return ret;
+    if (ret != ESP_OK) goto cleanup;
 
-    if (ret == ESP_OK)
+    // Allow for the few bytes that will have flowed into fifo post-reset
+
+     if (fifo_count > 60)
+   {
+       ESP_LOGE(TAG, "FIFO reset verification failed");
+       ret = ESP_FAIL;
+       goto cleanup;
+   }
+
+   cleanup:
     {
-        ESP_LOGI(TAG, "FIFO contains %u bytes",
-                 (unsigned)fifo_count); // Expected result: Approximately 1024 bytes after 3 seconds, since the FIFO
-                                        // fills in roughly 1.7 seconds at 100 Hz.
-    }
-    else
-    {
-        ESP_LOGE(TAG, "Failed to read FIFO count");
+        esp_err_t cleanup_ret = device_disable_fifo();
+
+        if (ret != ESP_OK) return ret;
+
+        return cleanup_ret;
     }
 
-    ret = device_resume_acquisition();
-    return ret; // NB this test doesn't automatically verify success
-}
+
+    }

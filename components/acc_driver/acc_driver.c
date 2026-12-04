@@ -78,7 +78,9 @@ static void acquisition_task(void *arg)
 
             ulTaskNotifyTake(pdTRUE, portMAX_DELAY);  // wait for interrupt here
 
-            esp_err_t ret = check_and_reset_FIFO_overflow();
+            bool overflowed = false;
+
+            esp_err_t ret = check_and_reset_FIFO_overflow(&overflowed);
 
             if (ret != ESP_OK) {
             ESP_LOGE("MPU6050", "FIFO overflow check/recovery failed");
@@ -332,7 +334,7 @@ esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, devic
 
 
 
-    if (fifo_rate_hz == NULL || *fifo_rate_hz == 0 ) {
+    if (fifo_rate_hz == NULL || *fifo_rate_hz == 0 || *fifo_rate_hz > 1000) { // Above this rate, accelerometer samples may be repeated in the FIFO
     return ESP_ERR_INVALID_ARG;
     }
 
@@ -397,23 +399,7 @@ esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, devic
 
     return ESP_OK;
 
-
-
-
-
-
-
-
-
-
-
-
     }
-
-
-
-
-
 
 esp_err_t device_set_range(device_range range)
 {
@@ -459,10 +445,6 @@ esp_err_t device_set_range(device_range range)
     return register_write(ACCEL_CONFIG, afs_sel);  // Write result back into register
 }
 
-
-
-
-
 esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity)
     {
         if (sensitivity == NULL || range == NULL ) {
@@ -500,16 +482,20 @@ esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivi
 
     }
 
+esp_err_t device_disable_fifo(void)
+    {
+        esp_err_t ret = register_write(FIFO_EN, 0x00);  // disable all sensor writes to the FIFO
+        if (ret != ESP_OK) return ret;
+
+        return register_write(USER_CTRL, 0x00); // disable the FIFO hardware (assume no other features in this register are enabled)
+    }
+
 esp_err_t device_enable_fifo(void) //starts data streaming into fifo as soon as it is called
     {
-        esp_err_t ret = register_write(FIFO_EN, 0x00);  // Disable FIFO
+        esp_err_t ret = device_disable_fifo();
         if (ret != ESP_OK) return ret;
 
-        ret = register_write(USER_CTRL, 0x00);  // Disable FIFO
-        if (ret != ESP_OK) return ret;
-
-        // clear any pre-exisiting FIFO overflow status
-        uint8_t int_status;
+        uint8_t int_status; // clear any pre-exisiting FIFO overflow status
 
         ret = register_read(INT_STATUS, &int_status, 1);
         if (ret != ESP_OK) return ret;
@@ -565,14 +551,21 @@ esp_err_t device_read_multiple_fifo_samples(size_t sample_count, accel_3_axis_sa
 
     }
 
-esp_err_t check_and_reset_FIFO_overflow(void)
+esp_err_t check_and_reset_FIFO_overflow(bool *overflow_detected)
     {
+
+        if (overflow_detected == NULL)
+        return ESP_ERR_INVALID_ARG;
+
+        *overflow_detected = false;
+
         uint8_t int_status;
 
-        esp_err_t ret = register_read(INT_STATUS, &int_status, 1);
+        esp_err_t ret = register_read(INT_STATUS, &int_status, 1);  // reading this clears the overflow flag
         if (ret != ESP_OK) return ret;
 
         if ((int_status & 0x10) != 0) {
+        *overflow_detected = true;
         ESP_LOGW("MPU6050", "Overflow detected");
 
         ret = device_enable_fifo();
@@ -586,6 +579,27 @@ esp_err_t check_and_reset_FIFO_overflow(void)
 
         return ESP_OK;
     }
+
+
+esp_err_t device_interrupt_init(void) // configure GPIO interrupts, create the acquisition task and enable MPU6050 interrupts.
+{
+
+    /*  Enable interrupts   */
+
+    esp_err_t ret = configure_interrupt_gpio();
+    if (ret != ESP_OK)
+        return ret;
+
+    ret = device_start_acquisition_task();
+    if (ret != ESP_OK)
+        return ret;
+
+    ret = device_enable_interrupt();
+    if (ret != ESP_OK)
+        return ret;
+
+    return ESP_OK;
+}
 
 esp_err_t device_enable_interrupt(void) // Here we configure the interrupts sent by MPU6050. NB MPU6050 supports several interrupt sources
     {

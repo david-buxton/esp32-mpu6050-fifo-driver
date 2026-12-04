@@ -65,8 +65,6 @@ extern "C"
 #define DLPF_BW_10_HZ   (0x05)
 #define DLPF_BW_5_HZ    (0x06)
 
-
-
 #ifdef __cplusplus
 }
 #endif
