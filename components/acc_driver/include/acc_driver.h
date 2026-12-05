@@ -54,6 +54,63 @@ typedef enum {  //260,184,94,44,21,10,5
     BANDWIDTH_260_HZ,
 } device_bandwidth;
 
+
+
+
+
+
+
+
+
+
+
+
+/*
+
+Process:
+
+1. Write the user selected bandwidth
+2. This bandwidth directly corresponds to a DLPF_CFG value
+3. Now choose Gyroscope internal rate Fi:
+
+Fi = 1kHz when DLPF_CFG = 1 to 6 (DLPF enabled)
+Fi = 8kHz when DLPF_CFG = 0 (DPLF disabled)
+NB DLPF_CFG = 7 is reserved
+
+4. Allow user to select FIFO sample rate Fs up to accelerometer sample rate Facc (which is fixed at 1kHz)
+5. Now can calculate and write the corresponding SMPLRT_DIV via:
+
+SMPLRT_DIV = (Fi/Fs) - 1
+
+NB. Some combinations of Bandwith, Fi and Fs will lead to either the actual sampling rate
+being truncated or an illegal value being written to SMPLRT_DIV
+
+Hence only certain values of Fs are permitted, each of these leads to the
+exact value of Fs being used ie no trunctation due to divison and also that
+0<=SMPLRT_DIV<=1
+
+*/
+
+typedef enum {
+    MPU6050_RATE_50HZ   = 50,
+    MPU6050_RATE_100HZ  = 100,
+    MPU6050_RATE_125HZ  = 125,
+    MPU6050_RATE_200HZ  = 200,
+    MPU6050_RATE_250HZ  = 250,
+    MPU6050_RATE_500HZ  = 500,
+    MPU6050_RATE_1000HZ = 1000
+} mpu6050_sample_rate_t;
+
+
+
+
+
+
+
+
+
+
+
 /* I2C and device configuration */
 
 esp_err_t bus_init(void);
@@ -74,32 +131,8 @@ esp_err_t device_set_range(device_range range);
 
 esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity);
 
-/*
-
-device_configure_bandwidth_and_fifo_rate provides a higher-level API for the user rather than directly configuring the MPU6050 registers.
-
-CONFIG register via DLPF_CFG bits sets and configures the bandwidth of the digital low pass filter DLPF
-For example, the DLPF bandwidth:
-DLPF_CFG = 0x02: 94 Hz bandwidth
-0x03 = 44 Hz
-0x04 = 21 Hz
-0x06 = 5 Hz
-
-SMPLRT_DIV register together with DLPF_CFG bits sets the sampling frequency
-
-Even for accelerometer-only acquisition, you must also include the gyroscope output rate Fg when calculating the MPU6050 sampling frequency Fs:
-For clarity, in this library Fg is referred to as internal frequency Fi
-Fi = 8 kHz with DLPF_CFG = 0 and Fi = 1 kHz with DLPF_CFG = 1–6 for gyroscope only
-Fi = 1 kHz regardless of DLPF_CFG for accelerometer only
-So Fi is either 1 kHz or 8 kHz, in this function we are calculating the FIFO sampling frequency, not the accelerometer's internal output frequency
-Fs = Fi/(1+SMPLRT_DIV)
-If Fs exceeds 1 kHz, accelerometer samples may be repeated
-
-Note that bandwidth should be < fs/2 to reduce aliasing ie the highest frequency you can sample should not be aliased
-
-*/
-
-esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, device_bandwidth bandwidth);
+//esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, device_bandwidth bandwidth);
+esp_err_t device_configure_bandwidth_and_fifo_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth);
 
 esp_err_t access_register_read(  //public helper for testing
     uint8_t register_address,

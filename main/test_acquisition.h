@@ -14,6 +14,8 @@ extern "C"
 #include <stddef.h>
 #include <stdint.h>
 
+# define FIFO_OVERFLOW_BYTE_TOLERANCE 60 // Allow for the few bytes that will have flowed into fifo post-reset
+
 // test runner
 
 typedef struct

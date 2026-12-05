@@ -244,9 +244,7 @@ esp_err_t fifo_overflow_test(void)
     ret = device_count_fifo_bytes(&fifo_count);
     if (ret != ESP_OK) goto cleanup;
 
-    // Allow for the few bytes that will have flowed into fifo post-reset
-
-     if (fifo_count > 60)
+     if (fifo_count > FIFO_OVERFLOW_BYTE_TOLERANCE)
    {
        ESP_LOGE(TAG, "FIFO reset verification failed");
        ret = ESP_FAIL;

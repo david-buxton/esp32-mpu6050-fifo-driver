@@ -274,10 +274,10 @@ esp_err_t device_wake(void)
 
     }
 
-esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, device_bandwidth bandwidth)
+esp_err_t device_configure_bandwidth_and_fifo_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth);
     {
 
-      /* Configure DLPF_CFG via requested bandwidth */
+      /* Set DLPF_CFG from the requested bandwidth */
 
       if (bandwidth < BANDWIDTH_5_HZ || bandwidth > BANDWIDTH_260_HZ) {
           return ESP_ERR_INVALID_ARG;
@@ -329,6 +329,23 @@ esp_err_t device_configure_bandwidth_and_fifo_rate(unsigned *fifo_rate_hz, devic
         }
     ret = register_write(CONFIG, dlpf_cfg);  // now write the bits
     if (ret != ESP_OK) return ret;
+
+    // check requested Fs vs Nyquist criterion
+
+    if (Fs < (2 * bandwidth_hz))
+    {
+    return ESP_ERR_INVALID_ARG;
+    }
+
+
+
+    // if ok, then write to the register
+
+
+
+
+
+
 
     /* Configure the requested fifo rate */
 
