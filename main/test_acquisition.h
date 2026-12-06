@@ -94,6 +94,20 @@ or each setting:
 */
 //esp_err_t bandwidth_configuration_test(void);  // To do
 
+
+
+/*
+Create a bandwidth_configuration_test() to verify different bandwidth
+and sample rate combinations, including rejection of invalid combinations.
+
+
+
+*/
+
+
+
+
+
 #ifdef __cplusplus
 }
 #endif

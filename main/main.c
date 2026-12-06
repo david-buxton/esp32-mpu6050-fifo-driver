@@ -30,11 +30,11 @@ static esp_err_t app_driver_init(void) // Initialise and configure the I2C inter
     //unsigned fifo_sample_rate_hz = 500;
     //unsigned fifo_sample_rate_hz = 200;
     //unsigned fifo_sample_rate_hz = 100;
-    unsigned fifo_sample_rate_hz = 50; // // Normal operation: No warnings or errors
+    mpu6050_sample_rate_t fifo_sample_rate_hz = MPU6050_RATE_50HZ; // // Normal operation: No warnings or errors
 
     device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
-    ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
+    ret = device_configure_bandwidth_and_sample_rate(fifo_sample_rate_hz, accelerometer_bandwidth); // or can pass enum constants directly unless I will use them elsewhere
     if (ret != ESP_OK)
         return ret;
 

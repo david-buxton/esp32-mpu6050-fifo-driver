@@ -128,7 +128,7 @@ esp_err_t accel_reading_test(void)
 
 }
 
-esp_err_t fifo_accumulation_test(void)
+esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ throughout the FIFO accumulation test
 {
     typedef struct
     {
@@ -139,42 +139,48 @@ esp_err_t fifo_accumulation_test(void)
 
     static const accumulation_test_t accumulation_tests[] =
     {
-        {50, 100, 30},
-        {200,   100, 120},
-        {1000,   100, 600}
+        {MPU6050_RATE_50HZ, 100, 30},
+        {MPU6050_RATE_200HZ,   100, 120},
+        {MPU6050_RATE_1000HZ,   100, 600}
 
     };
-
 
 
     // perform all tests
     for (size_t i = 0; i < sizeof(accumulation_tests) / sizeof(accumulation_tests[0]); i++)
     {
 
-      esp_err_t ret = device_enable_fifo();         // enable fifo
-      if (ret != ESP_OK) return ret;
+      // configure the sample rate for the test
+      mpu6050_sample_rate_t fifo_sample_rate_hz = accumulation_tests[i].sample_rate_hz;
 
       device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
-      unsigned fifo_sample_rate_hz = accumulation_tests[i].sample_rate_hz;
-
-      ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
+      esp_err_t ret = device_configure_bandwidth_and_sample_rate(fifo_sample_rate_hz, accelerometer_bandwidth);
       if (ret != ESP_OK) return ret;
+
+       // enable fifo
+      esp_err_t ret = device_enable_fifo();
+      if (ret != ESP_OK) return ret;
+
+
 
        vTaskDelay(pdMS_TO_TICKS(accumulation_tests[i].delay_ms)); // accumulate samples
 
-       uint16_t fifo_count;
+        uint16_t fifo_count;
 
         ret = device_count_fifo_bytes(&fifo_count);
-        if (ret != ESP_OK)
-        {
-        device_disable_fifo();
-        return ret;
-        // Ideally, also log any failure of device_disable_fifo()
+
+        esp_err_t cleanup_ret = device_disable_fifo();  // review this code block tomorrow
+
+        if (cleanup_ret != ESP_OK) {
+           ESP_LOGE(TAG, "Failed to disable FIFO");
         }
 
+        if (ret != ESP_OK) return ret;
+        if (cleanup_ret != ESP_OK) return cleanup_ret;
 
-       // Calculate tolerance (10%, minimum 6 bytes)
+
+        // Calculate tolerance (10%, minimum 6 bytes)
         unsigned expected_bytes = accumulation_tests[i].expected_bytes;
         unsigned tolerance = expected_bytes / 10;
 
@@ -197,8 +203,8 @@ esp_err_t fifo_accumulation_test(void)
             return ESP_FAIL;
         }
 
-        ret = device_disable_fifo();   // so subsequent tests start with the FIFO in a known inactive state.
-        if (ret != ESP_OK) return ret;
+        //ret = device_disable_fifo();   // so subsequent tests start with the FIFO in a known inactive state.
+        //if (ret != ESP_OK) return ret;
 
             }
 
@@ -210,10 +216,10 @@ esp_err_t fifo_overflow_test(void)
     {
 
       // Set up for the test
-      unsigned fifo_sample_rate_hz = 1000;
-      device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
+      //unsigned fifo_sample_rate_hz = 1000;
+      //device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
-      esp_err_t ret = device_configure_bandwidth_and_fifo_rate(&fifo_sample_rate_hz, accelerometer_bandwidth);
+      esp_err_t ret = device_configure_bandwidth_and_sample_rate(fifo_sample_rate_hz, accelerometer_bandwidth);
       if (ret != ESP_OK)
           return ret;
 
