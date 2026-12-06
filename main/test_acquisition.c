@@ -9,6 +9,9 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
+#include "mpu6050_config.h"
+#include "acc_driver_test.h"
+
 static const char *TAG = "TEST";
 
 static const test_case_t tests[] =
@@ -159,7 +162,7 @@ esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ thro
       if (ret != ESP_OK) return ret;
 
        // enable fifo
-      esp_err_t ret = device_enable_fifo();
+      ret = mpu6050_test_enable_fifo();
       if (ret != ESP_OK) return ret;
 
 
@@ -168,9 +171,10 @@ esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ thro
 
         uint16_t fifo_count;
 
-        ret = device_count_fifo_bytes(&fifo_count);
+        ret = mpu6050_test_count_fifo_bytes(&fifo_count);
 
-        esp_err_t cleanup_ret = device_disable_fifo();  // review this code block tomorrow
+        // disable the FIFO immediately after reading its byte count
+        esp_err_t cleanup_ret = mpu6050_test_disable_fifo();  // review this code block tomorrow - TO DO
 
         if (cleanup_ret != ESP_OK) {
            ESP_LOGE(TAG, "Failed to disable FIFO");
@@ -198,12 +202,11 @@ esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ thro
 
             {
             ESP_LOGE(TAG, "FIFO accumulation outside acceptable tolerance");
-            ret = device_disable_fifo();
-            if (ret != ESP_OK) return ret;
+
             return ESP_FAIL;
         }
 
-        //ret = device_disable_fifo();   // so subsequent tests start with the FIFO in a known inactive state.
+        //ret = mpu6050_test_disable_fifo();   // so subsequent tests start with the FIFO in a known inactive state.
         //if (ret != ESP_OK) return ret;
 
             }
@@ -216,14 +219,11 @@ esp_err_t fifo_overflow_test(void)
     {
 
       // Set up for the test
-      //unsigned fifo_sample_rate_hz = 1000;
-      //device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
-
-      esp_err_t ret = device_configure_bandwidth_and_sample_rate(fifo_sample_rate_hz, accelerometer_bandwidth);
+      esp_err_t ret = device_configure_bandwidth_and_sample_rate(MPU6050_RATE_1000HZ, BANDWIDTH_5_HZ);
       if (ret != ESP_OK)
           return ret;
 
-      ret = device_enable_fifo();
+      ret = mpu6050_test_enable_fifo();
       if (ret != ESP_OK) return ret;
 
       bool overflowed = false;
@@ -232,7 +232,7 @@ esp_err_t fifo_overflow_test(void)
       vTaskDelay(pdMS_TO_TICKS(500)); // accumulate readings so fifo overflows
 
       // Check the FIFO and reset
-      ret = check_and_reset_FIFO_overflow(&overflowed);
+      ret = mpu6050_test_check_and_reset_fifo_overflow(&overflowed);
       if (ret != ESP_OK) goto cleanup;
 
       // an overflow should have been detected
@@ -247,7 +247,7 @@ esp_err_t fifo_overflow_test(void)
      // Verify that the FIFO reset worked
     uint16_t fifo_count;
 
-    ret = device_count_fifo_bytes(&fifo_count);
+    ret = mpu6050_test_count_fifo_bytes(&fifo_count);
     if (ret != ESP_OK) goto cleanup;
 
      if (fifo_count > FIFO_OVERFLOW_BYTE_TOLERANCE)
@@ -259,7 +259,7 @@ esp_err_t fifo_overflow_test(void)
 
    cleanup:
     {
-        esp_err_t cleanup_ret = device_disable_fifo();
+        esp_err_t cleanup_ret = mpu6050_test_disable_fifo();
 
         if (ret != ESP_OK) return ret;
 

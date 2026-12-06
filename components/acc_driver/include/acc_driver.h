@@ -51,7 +51,7 @@ typedef enum {
     BANDWIDTH_94_HZ,
     BANDWIDTH_184_HZ,
     BANDWIDTH_260_HZ,
-} device_bandwidth;
+} bandwidth_hz;
 
 typedef enum {
     MPU6050_RATE_50HZ   = 50,
@@ -101,7 +101,7 @@ esp_err_t device_set_range(device_range range);
 
 esp_err_t device_read_sensitivity_and_range(unsigned *range, unsigned *sensitivity);
 
-esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth);
+esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth_hz);
 
 /* handle FIFO activation and interrupt initialisation. */
 
@@ -121,10 +121,10 @@ esp_err_t mpu6050_start_acquisition(void);
 
 /* Public helpers for testing access - These are to be moved/removed */
 
-esp_err_t access_register_read(   // move
-    uint8_t register_address,
-    uint8_t *buffer,
-    size_t length);
+//esp_err_t access_register_read(   // move
+    //uint8_t register_address,
+  //  uint8_t *buffer,
+    //size_t length);
 
 esp_err_t device_suspend_acquisition(void); // move
 

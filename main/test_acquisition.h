@@ -24,9 +24,6 @@ typedef struct
     esp_err_t (*test_function)(void);
 } test_case_t;
 
-#define CONFIG_MPU6050_RUN_TESTS 0 // activate for tests
-// Later this flag could be integrated into Kconfig
-
 
 /* Test functions */
 

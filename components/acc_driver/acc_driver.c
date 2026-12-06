@@ -1,8 +1,6 @@
 
 //acc_driver.c
 
-
-
 /*
 
 To do
@@ -28,6 +26,8 @@ eventually provide test-only access through a conditional compilation flag.
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+
+#include "mpu6050_config.h"
 
 #include "math.h"
 
@@ -59,6 +59,26 @@ static i2c_master_bus_handle_t master_bus_handle = NULL;
 static i2c_master_dev_handle_t MPU6050_device_handle = NULL;
 
 
+// Private function forward declerations
+
+static esp_err_t bus_init(void);
+static esp_err_t device_init(void);
+static esp_err_t device_read_id(void);
+static esp_err_t device_wake(void);
+
+static esp_err_t device_enable_fifo(void);
+static esp_err_t device_disable_fifo(void);
+static esp_err_t device_count_fifo_bytes(uint16_t *byte_count);
+static esp_err_t check_and_reset_FIFO_overflow(bool *overflow_detected);
+
+static esp_err_t device_interrupt_init(void);
+static esp_err_t device_enable_interrupt(void);
+static esp_err_t configure_interrupt_gpio(void);
+
+static esp_err_t register_read(
+    uint8_t register_address,
+    uint8_t *buffer,
+    size_t length);
 
 esp_err_t mpu6050_init(void)
     {
@@ -82,9 +102,6 @@ esp_err_t mpu6050_init(void)
 
     }
 
-
-
-
 esp_err_t mpu6050_start_acquisition(void)
     {
         esp_err_t ret = device_enable_fifo();
@@ -98,13 +115,6 @@ esp_err_t mpu6050_start_acquisition(void)
 
         return ESP_OK;
     }
-
-
-
-
-
-
-
 
 
 
@@ -381,52 +391,62 @@ static esp_err_t device_wake(void)
 esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth_hz)
     {
 
+      // To do- Check we validate all argumentts before communicating with the hardware.
+
+
       /* Configure bandwidth */
 
       if (bandwidth_hz < BANDWIDTH_5_HZ || bandwidth_hz > BANDWIDTH_260_HZ) {
           return ESP_ERR_INVALID_ARG;
       }
 
-      uint8_t data_buffer;  // Read the register
+      //uint8_t data_buffer;  // Read the register
 
-      esp_err_t ret = register_read(
-          CONFIG,
-          &data_buffer,
-          sizeof(data_buffer));
+      //esp_err_t ret = register_read(
+          //CONFIG,
+          //&data_buffer,
+          //sizeof(data_buffer));
 
-      if (ret != ESP_OK) {
-          return ret;
-      }
+      //if (ret != ESP_OK) {
+          //return ret;
+      //}
 
-      static const char *TAG = "MPU6050";
 
-      ESP_LOGI(TAG, "Original CONFIG: 0x%02X", data_buffer);
+      //ESP_LOGI(TAG, "Original CONFIG: 0x%02X", data_buffer);
 
       //uint8_t result = data_buffer & ~DLPF_CFG_MASK; // Clear DLPF_CFG[2:0] only
 
+      uint16_t bandwidth_hz;
       uint8_t dlpf_cfg;
 
           switch (bandwidth_hz) {
       case BANDWIDTH_260_HZ:
           dlpf_cfg = DLPF_BW_260_HZ;
+          bandwidth_hz = 260;
           break;
       case BANDWIDTH_184_HZ:
           dlpf_cfg = DLPF_BW_184_HZ;
+          bandwidth_hz = 184;
           break;
       case BANDWIDTH_94_HZ:
           dlpf_cfg = DLPF_BW_94_HZ;
+          bandwidth_hz = 94;
           break;
       case BANDWIDTH_44_HZ:
           dlpf_cfg = DLPF_BW_44_HZ;
+          bandwidth_hz = 44;
           break;
       case BANDWIDTH_21_HZ:
           dlpf_cfg = DLPF_BW_21_HZ;
+          bandwidth_hz = 21;
           break;
       case BANDWIDTH_10_HZ:
           dlpf_cfg = DLPF_BW_10_HZ;
+          bandwidth_hz = 10;
           break;
       case BANDWIDTH_5_HZ:
           dlpf_cfg = DLPF_BW_5_HZ;
+          bandwidth_hz = 5;
           break;
       default:
           return ESP_ERR_INVALID_ARG; // needs to have a more useful error message. // DLPF_CFG = 7 is reserved so not permitted
@@ -453,7 +473,7 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
     /* Nyquist criterion */
 
-    if ((unsigned)fifo_rate_hz < (2U * bandwidth_hz))
+    if ((unsigned)fifo_rate_hz < (2U * bandwidth))
     {
         ESP_LOGE(TAG, "Sample rate too low for selected bandwidth");
         return ESP_ERR_INVALID_ARG;
@@ -512,14 +532,10 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
     uint8_t divider_readback;
 
     ret = register_read(CONFIG, &config_readback, 1);
-    if (ret != ESP_OK) {
-        return ret;
-    }
+    if (ret != ESP_OK) return ret;
 
     ret = register_read(SMPLRT_DIV, &divider_readback, 1);
-    if (ret != ESP_OK) {
-        return ret;
-    }
+    if (ret != ESP_OK) return ret;
 
     // Verify hardware configuration
 
@@ -556,9 +572,7 @@ esp_err_t device_set_range(device_range range)
         &data_buffer,
         sizeof(data_buffer));
 
-    if (ret != ESP_OK) {
-        return ret;
-    }
+    if (ret != ESP_OK) return ret;
 
     uint8_t result = data_buffer & ~AFS_SEL_MASK; // Clear bits 3 and 4 only
     uint8_t afs_sel;
@@ -881,3 +895,35 @@ esp_err_t device_read_g_acc_3_axis(g_acc_3_axis_sample *sample, unsigned sensiti
 
     return ESP_OK;
 }
+
+
+
+
+// Wrappers to provide test functionality
+
+#if CONFIG_MPU6050_RUN_TESTS
+
+esp_err_t mpu6050_test_enable_fifo(void)
+{
+    return device_enable_fifo();
+}
+
+esp_err_t mpu6050_test_disable_fifo(void)
+{
+    return device_disable_fifo();
+}
+
+esp_err_t mpu6050_test_count_fifo_bytes(
+    uint16_t *byte_count)
+{
+    return device_count_fifo_bytes(byte_count);
+}
+
+esp_err_t mpu6050_test_check_and_reset_fifo_overflow(
+    bool *overflow_detected)
+{
+    return check_and_reset_FIFO_overflow(
+        overflow_detected);
+}
+
+#endif
