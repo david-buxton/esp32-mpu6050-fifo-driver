@@ -27,6 +27,8 @@ extern "C"
 #define FIFO_R_W 0x74
 #define INT_STATUS 0x3A     // cleared by reading
 
+#define MPU6050_FIFO_OVERFLOW_BIT (1U << 4)
+
 /* For the interrupt */
 
 #define INT_PIN_CFG 0x37
@@ -67,7 +69,7 @@ extern "C"
 
 // parameters used for working with FIFO
 
-#define MPU6050_FIFO_RESET_DELAY_MS 20U // Needs to be refine it during hardware testing
+#define MPU6050_FIFO_RESET_DELAY_MS 20U // May need to be refined during hardware testing
 
 #ifdef __cplusplus
 }

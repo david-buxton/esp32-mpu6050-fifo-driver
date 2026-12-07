@@ -112,13 +112,13 @@ esp_err_t mpu6050_start_acquisition(void)
 
 /* Setup for reading data */
 
-static esp_err_t device_read_multiple_fifo_samples(size_t sample_count, accel_3_axis_sample *sample) //we will use count and modify sample for the caller
+static esp_err_t device_read_multiple_fifo_samples(size_t sample_count, accel_3_axis_sample *sample)
     {
 
         /*
         FIFO is read in batches of 32no 6 byte samples = 192 bytes
 
-        device_read_multiple_fifo_samples() allocates 192 bytes
+        This function() allocates 192 bytes
         drain_fifo () allocates 192 bytes
         And they are called together so
         Combined stack usage for these buffers = 384 bytes, approx 10% of stack allocated to acquisition_task().
@@ -257,11 +257,21 @@ static esp_err_t register_write(  // Write one byte to a register.
         value
         };
 
-        return i2c_master_transmit(
+        esp_err_t ret = i2c_master_transmit(
         MPU6050_device_handle,
         write_buffer,
         sizeof(write_buffer),
         1000);
+
+        if (ret != ESP_OK) {    // help to identify intermittent failing register transaction
+        ESP_LOGE(TAG,
+                 "Register write failed: Address 0x%02X, Value 0x%02X, Error: %s",
+                 register_address,
+                 value,
+                 esp_err_to_name(ret));
+         }
+         return ret;
+
     }
 
 static esp_err_t register_read( // Read one or more consecutive register bytes.
@@ -277,13 +287,27 @@ static esp_err_t register_read( // Read one or more consecutive register bytes.
         return ESP_ERR_INVALID_ARG;
         }
 
-        return i2c_master_transmit_receive(
+        esp_err_t ret = i2c_master_transmit_receive(
         MPU6050_device_handle,
         &register_address,
         sizeof(register_address),
         buffer,
         length,
         1000); //ms
+
+
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG,
+                     "Register read failed: Address 0x%02X, Error: %s",
+                     register_address,
+                     esp_err_to_name(ret));
+        }
+
+        return ret;
+
+
+
+
     }
 
 esp_err_t access_register_read( // public helper for testing functionality
@@ -662,6 +686,7 @@ static esp_err_t device_enable_fifo(void) //starts data streaming into fifo as s
         esp_err_t ret = device_disable_fifo();
         if (ret != ESP_OK) return ret;
 
+
         // read and hence clear interrupt status
 
         uint8_t int_status;
@@ -741,18 +766,20 @@ static esp_err_t check_and_reset_FIFO_overflow(bool *overflow_detected)
         esp_err_t ret = register_read(INT_STATUS, &int_status, 1);  // reading this clears the overflow flag
         if (ret != ESP_OK) return ret;
 
-        if ((int_status & 0x10) != 0) {
+        if ((int_status & MPU6050_FIFO_OVERFLOW_BIT) != 0) {
         *overflow_detected = true;
-        ESP_LOGW("MPU6050", "Overflow detected");
+        ESP_LOGW(TAG, "Overflow detected");
 
         ret = device_enable_fifo();
         if (ret != ESP_OK) return ret;
 
-        ESP_LOGI("MPU6050", "Overflow reset complete");
+        ESP_LOGI(TAG, "Overflow reset complete");
         }
 
-        // need to add a check to this function to make sure FIFO reset completes fully before further reads can take place - TO DO
-        // else FIFO may be left in a non-defined state when eg acquisition_task() calls it
+        // reading INT_STATUS clears the overflow flag
+        // hence if this function does not fully execute then FIFO may eg not be fully reset but
+        // overflow flag will be unset
+
 
         return ESP_OK;
     }
