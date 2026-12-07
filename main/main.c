@@ -29,7 +29,7 @@ void app_main(void)
 
 #if CONFIG_MPU6050_RUN_TESTS
 
-    run_all_tests();
+    run_all_tests();  // no interrupts during the tests as they will interfere
 
 #else
 

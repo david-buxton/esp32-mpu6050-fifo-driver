@@ -4,6 +4,6 @@
 #ifndef MPU6050_CONFIG_H
 #define MPU6050_CONFIG_H
 
-#define CONFIG_MPU6050_RUN_TESTS 1 //// Later this flag could be integrated into Kconfig
+#define CONFIG_MPU6050_RUN_TESTS 0 // this flag could be integrated into Kconfig
 
 #endif

@@ -1,16 +1,6 @@
 
 //acc_driver.c
 
-/*
-
-To do
-
-existing fifo_accumulation_test() and fifo_overflow_test() call some internal functions from this file directly.
-
-eventually provide test-only access through a conditional compilation flag.
-
-*/
-
 #include "MPU6050_registers.h"
 #include "MPU6050_board.h"
 #include "acc_driver.h"
@@ -388,7 +378,7 @@ static esp_err_t device_wake(void)
 
     }
 
-esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth bandwidth_hz)
+esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_rate_hz, device_bandwidth_hz bandwidth)
     {
 
       // To do- Check we validate all argumentts before communicating with the hardware.
@@ -396,7 +386,7 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
       /* Configure bandwidth */
 
-      if (bandwidth_hz < BANDWIDTH_5_HZ || bandwidth_hz > BANDWIDTH_260_HZ) {
+      if (bandwidth < BANDWIDTH_5_HZ || bandwidth > BANDWIDTH_260_HZ) {
           return ESP_ERR_INVALID_ARG;
       }
 
@@ -416,37 +406,37 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
       //uint8_t result = data_buffer & ~DLPF_CFG_MASK; // Clear DLPF_CFG[2:0] only
 
-      uint16_t bandwidth_hz;
+      uint16_t bandwidth_numerical_value_hz;
       uint8_t dlpf_cfg;
 
-          switch (bandwidth_hz) {
+          switch (bandwidth) {
       case BANDWIDTH_260_HZ:
           dlpf_cfg = DLPF_BW_260_HZ;
-          bandwidth_hz = 260;
+          bandwidth_numerical_value_hz = 260;
           break;
       case BANDWIDTH_184_HZ:
           dlpf_cfg = DLPF_BW_184_HZ;
-          bandwidth_hz = 184;
+          bandwidth_numerical_value_hz = 184;
           break;
       case BANDWIDTH_94_HZ:
           dlpf_cfg = DLPF_BW_94_HZ;
-          bandwidth_hz = 94;
+          bandwidth_numerical_value_hz = 94;
           break;
       case BANDWIDTH_44_HZ:
           dlpf_cfg = DLPF_BW_44_HZ;
-          bandwidth_hz = 44;
+          bandwidth_numerical_value_hz = 44;
           break;
       case BANDWIDTH_21_HZ:
           dlpf_cfg = DLPF_BW_21_HZ;
-          bandwidth_hz = 21;
+          bandwidth_numerical_value_hz = 21;
           break;
       case BANDWIDTH_10_HZ:
           dlpf_cfg = DLPF_BW_10_HZ;
-          bandwidth_hz = 10;
+          bandwidth_numerical_value_hz = 10;
           break;
       case BANDWIDTH_5_HZ:
           dlpf_cfg = DLPF_BW_5_HZ;
-          bandwidth_hz = 5;
+          bandwidth_numerical_value_hz = 5;
           break;
       default:
           return ESP_ERR_INVALID_ARG; // needs to have a more useful error message. // DLPF_CFG = 7 is reserved so not permitted
@@ -473,7 +463,7 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
     /* Nyquist criterion */
 
-    if ((unsigned)fifo_rate_hz < (2U * bandwidth))
+    if ((unsigned)fifo_rate_hz < (2U * bandwidth_numerical_value_hz))
     {
         ESP_LOGE(TAG, "Sample rate too low for selected bandwidth");
         return ESP_ERR_INVALID_ARG;
@@ -509,7 +499,9 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
     // All arguments validated. Configure hardware.
 
-    ret = register_read(CONFIG, &data_buffer, 1);
+    uint8_t data_buffer;
+
+    esp_err_t ret = register_read(CONFIG, &data_buffer, 1);
     if (ret != ESP_OK) return ret;
 
     ESP_LOGI(TAG, "Original CONFIG: 0x%02X", data_buffer);
@@ -550,7 +542,7 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
     ESP_LOGI(TAG, "DLPF_CFG: %u", config_readback & DLPF_CFG_MASK);
     ESP_LOGI(TAG, "SMPLRT_DIV: %u", divider_readback);
 
-    ESP_LOGI(TAG, "Bandwidth: %u Hz", bandwidth_hz);
+    ESP_LOGI(TAG, "Bandwidth: %u Hz", bandwidth_numerical_value_hz);
     ESP_LOGI(TAG, "FIFO sample rate: %u Hz",
              fi_hz / (divider_readback + 1U));
 

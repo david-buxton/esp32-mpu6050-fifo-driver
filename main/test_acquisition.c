@@ -1,6 +1,13 @@
 
 // test_acquisition.c
 
+#include "mpu6050_config.h"
+
+
+
+#if CONFIG_MPU6050_RUN_TESTS // conditional compile
+
+
 #include "test_acquisition.h"
 #include "MPU6050_registers.h"
 #include "acc_driver.h"
@@ -9,7 +16,7 @@
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
-#include "mpu6050_config.h"
+
 #include "acc_driver_test.h"
 
 static const char *TAG = "TEST";
@@ -156,7 +163,7 @@ esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ thro
       // configure the sample rate for the test
       mpu6050_sample_rate_t fifo_sample_rate_hz = accumulation_tests[i].sample_rate_hz;
 
-      device_bandwidth accelerometer_bandwidth = BANDWIDTH_5_HZ;
+      device_bandwidth_hz accelerometer_bandwidth = BANDWIDTH_5_HZ;
 
       esp_err_t ret = device_configure_bandwidth_and_sample_rate(fifo_sample_rate_hz, accelerometer_bandwidth);
       if (ret != ESP_OK) return ret;
@@ -268,3 +275,6 @@ esp_err_t fifo_overflow_test(void)
 
 
     }
+
+
+#endif // CONFIG_MPU6050_RUN_TESTS
