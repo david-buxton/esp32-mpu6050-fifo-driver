@@ -5,7 +5,6 @@
 
 
 
-#if CONFIG_MPU6050_RUN_TESTS // conditional compile
 
 
 #include "test_acquisition.h"
@@ -17,9 +16,14 @@
 #include "freertos/task.h"
 
 
-#include "acc_driver_test.h"
 
+#if CONFIG_MPU6050_RUN_TESTS || CONFIG_MPU6050_QUEUE_TEST
 static const char *TAG = "TEST";
+#endif
+
+#if CONFIG_MPU6050_RUN_TESTS
+
+#include "acc_driver_test.h"
 
 static const test_case_t tests[] =
 {
@@ -61,6 +65,24 @@ void run_all_tests(void)
 
 
 /* Test functions */
+
+
+
+
+
+/*
+
+
+
+
+*/
+
+
+
+
+
+
+
 
 esp_err_t accel_reading_test(void)
 {
@@ -225,6 +247,15 @@ esp_err_t fifo_accumulation_test(void) // bandwidth fixed at BANDWIDTH_5_HZ thro
 esp_err_t fifo_overflow_test(void)
     {
 
+      /*
+
+      This test verifies three things:
+
+      Overflow detection — the hardware FIFO overflow flag is detected.
+      Counter accuracy — the overflow counter increments by exactly one.
+      FIFO recovery — the FIFO byte count returns within the acceptable tolerance.
+      */
+
       // Set up for the test
       esp_err_t ret = device_configure_bandwidth_and_sample_rate(MPU6050_RATE_1000HZ, BANDWIDTH_5_HZ);
       if (ret != ESP_OK)
@@ -239,6 +270,8 @@ esp_err_t fifo_overflow_test(void)
       vTaskDelay(pdMS_TO_TICKS(500)); // accumulate readings so fifo overflows
 
       // Check the FIFO and reset
+      uint32_t initial_count = mpu6050_get_fifo_overflow_count();
+
       ret = mpu6050_test_check_and_reset_fifo_overflow(&overflowed);
       if (ret != ESP_OK) goto cleanup;
 
@@ -250,6 +283,15 @@ esp_err_t fifo_overflow_test(void)
          ret = ESP_FAIL;
          goto cleanup;
      }
+
+    // check the counter status
+    if (mpu6050_get_fifo_overflow_count() - initial_count != 1) {
+    ESP_LOGE(TAG, "FIFO overflow counter incorrect");
+    ret = ESP_FAIL;
+    goto cleanup;
+    }
+
+    ESP_LOGI(TAG, "FIFO overflow counter verified");
 
      // Verify that the FIFO reset worked
     uint16_t fifo_count;
@@ -278,3 +320,46 @@ esp_err_t fifo_overflow_test(void)
 
 
 #endif // CONFIG_MPU6050_RUN_TESTS
+
+
+#if CONFIG_MPU6050_QUEUE_TEST
+
+
+esp_err_t sample_queue_overflow_test(void)
+{
+    accel_3_axis_sample sample;
+
+    uint32_t initial_count =
+        mpu6050_get_dropped_sample_count();
+
+    // Allow the software queue to fill and overflow
+    vTaskDelay(pdMS_TO_TICKS(5000));
+
+    uint32_t dropped =
+        mpu6050_get_dropped_sample_count() - initial_count;
+
+    ESP_LOGI(TAG, "Dropped samples: %lu",
+             (unsigned long)dropped);
+
+    if (dropped == 0) {
+        ESP_LOGE(TAG, "Queue overflow not detected");
+        return ESP_FAIL;
+    }
+
+    // Consume more samples than the queue can hold
+    for (size_t i = 0; i < 150; i++) {
+        esp_err_t ret = mpu6050_read_sample(&sample, 100);
+
+        if (ret != ESP_OK) {
+            ESP_LOGE(TAG, "Sample retrieval failed");
+            return ret;
+        }
+    }
+
+    ESP_LOGI(TAG, "Sample queue overflow test PASSED");
+
+    return ESP_OK;
+}
+
+
+#endif // CONFIG_MPU6050_QUEUE_TEST

@@ -16,6 +16,8 @@
 #include "esp_log.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
+#include <stdatomic.h>
 
 #include "mpu6050_config.h"
 
@@ -23,10 +25,31 @@
 
 #define MPU6050_MAX_BATCH_SAMPLES 32U
 #define MPU6050_BYTES_PER_SAMPLE  6U // one complete mpu6050 3 - axis read
+#define MPU6050_SAMPLE_QUEUE_LENGTH 128U
+
+/*
+Memory requirement for the sample delivery queue :
+Each raw sample contains three int16_t values:
+- Sample size: 6 bytes.
+- Queue capacity: 128 samples.
+- Queue storage: 768 bytes, plus FreeRTOS management overhead.
+- Buffering capacity at 50 Hz: 2.56 seconds.
+This is a modest memory requirement for the ESP32 Even at 1000 Hz,
+
+
+*/
 
 static const char *TAG = "MPU6050";
 
+static QueueHandle_t sample_queue_handle = NULL;
+
 static bool interrupt_gpio_configured = false;
+
+static _Atomic uint32_t dropped_sample_count = 0;
+
+static _Atomic uint32_t fifo_overflow_count = 0;
+
+static unsigned cached_sensitivity = 0; // Avoid performing an I2C register read every time the application converts a sample
 
 //I2C master bus specific configuration
 static const i2c_master_bus_config_t master_bus_config = {
@@ -94,7 +117,36 @@ esp_err_t mpu6050_init(void)
 
 esp_err_t mpu6050_start_acquisition(void)
     {
-        esp_err_t ret = device_enable_fifo();
+
+
+      // get the sensitivity which will be used
+
+      unsigned range;
+
+      esp_err_t ret = device_read_sensitivity_and_range(
+          &range, &cached_sensitivity);
+
+      if (ret != ESP_OK) return ret;
+
+
+
+
+
+
+
+      // create the sample delivery queue
+          if (sample_queue_handle == NULL) {
+        sample_queue_handle = xQueueCreate(
+            MPU6050_SAMPLE_QUEUE_LENGTH,
+            sizeof(accel_3_axis_sample)
+        );
+
+        if (sample_queue_handle == NULL) {
+            return ESP_ERR_NO_MEM;
+        }
+        }
+
+         ret = device_enable_fifo();
         if (ret != ESP_OK) return ret;
 
         ret = device_interrupt_init();
@@ -107,7 +159,24 @@ esp_err_t mpu6050_start_acquisition(void)
     }
 
 
+esp_err_t mpu6050_convert_sample_to_g(const accel_3_axis_sample *raw_sample, g_acc_3_axis_sample *g_sample)
+{
+    if (raw_sample == NULL || g_sample == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
 
+    if (cached_sensitivity == 0) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    for (size_t i = 0; i < 3; i++) {
+        g_sample->axis_reading[i] =
+            (float)raw_sample->axis_reading[i] /
+            cached_sensitivity;
+    }
+
+        return ESP_OK;
+    }
 
 
 /* Setup for reading data */
@@ -172,9 +241,31 @@ static esp_err_t drain_fifo(void)
             ret = device_read_multiple_fifo_samples(sample_count, samples);
             if (ret != ESP_OK) return ret;
 
+            // Send samples to the queue
+            for (size_t i = 0; i < sample_count; i++) {
+                  if (xQueueSend(sample_queue_handle, &samples[i], 0) != pdPASS) { // Even if the queue is full, xQueueSend will not prevent acquisition task from running
+                      ESP_LOGD(TAG, "Sample queue full, sample discarded");
+
+                      atomic_fetch_add_explicit(&dropped_sample_count,  // counter only records how many samples were dropped, not their identities.
+                                  1, memory_order_relaxed);
+
+                      ESP_LOGD(TAG, "Sample queue full, sample discarded");
+
+                  }
+              }
+
             ESP_LOGD("MPU6050", "Read %u samples", (unsigned)sample_count);
         }
     }
+
+// public getter
+uint32_t mpu6050_get_dropped_sample_count(void)
+{
+    return atomic_load_explicit(&dropped_sample_count,
+                                memory_order_relaxed);
+}
+
+
 
 static void acquisition_task(void *arg)
     {
@@ -553,6 +644,14 @@ esp_err_t device_configure_bandwidth_and_sample_rate(mpu6050_sample_rate_t fifo_
 
 esp_err_t device_set_range(device_range range)
 {
+
+  if (sample_queue_handle != NULL) {    // Prevent range changes during acquisition
+      return ESP_ERR_INVALID_STATE;
+    }
+
+
+
+
     if (range < PLUS_MINUS_2G || range > PLUS_MINUS_16G) {
         return ESP_ERR_INVALID_ARG;
     }
@@ -743,6 +842,11 @@ static esp_err_t check_and_reset_FIFO_overflow(bool *overflow_detected)
 
         if ((int_status & 0x10) != 0) {
         *overflow_detected = true;
+
+        atomic_fetch_add_explicit(&fifo_overflow_count, // count the overflow event
+                          1, memory_order_relaxed);
+
+
         ESP_LOGW("MPU6050", "Overflow detected");
 
         ret = device_enable_fifo();
@@ -888,7 +992,30 @@ esp_err_t device_read_g_acc_3_axis(g_acc_3_axis_sample *sample, unsigned sensiti
     return ESP_OK;
 }
 
+esp_err_t mpu6050_read_sample(accel_3_axis_sample *sample, uint32_t timeout_ms)
+{
+    if (sample == NULL) {
+        return ESP_ERR_INVALID_ARG;
+    }
 
+    if (sample_queue_handle == NULL) {
+        return ESP_ERR_INVALID_STATE;
+    }
+
+    if (xQueueReceive(sample_queue_handle,
+                      sample,
+                      pdMS_TO_TICKS(timeout_ms)) != pdPASS) {
+        return ESP_ERR_TIMEOUT;
+    }
+
+    return ESP_OK;
+}
+
+uint32_t mpu6050_get_fifo_overflow_count(void)  // public getter for fifo overflow event counter
+{
+    return atomic_load_explicit(&fifo_overflow_count,
+                                memory_order_relaxed);
+}
 
 
 // Wrappers to provide test functionality

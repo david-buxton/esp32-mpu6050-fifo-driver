@@ -63,6 +63,14 @@ typedef enum {
     MPU6050_RATE_1000HZ = 1000
 } mpu6050_sample_rate_t;
 
+uint32_t mpu6050_get_dropped_sample_count(void);
+
+uint32_t mpu6050_get_fifo_overflow_count(void);
+
+esp_err_t mpu6050_read_sample(accel_3_axis_sample *sample, uint32_t timeout_ms);  // grabs samples from the queue
+
+esp_err_t mpu6050_convert_sample_to_g(const accel_3_axis_sample *raw_sample, g_acc_3_axis_sample *g_sample);
+
 /*
 
 Process for using device_configure_bandwidth_and_sample_rate:
@@ -111,7 +119,6 @@ esp_err_t mpu6050_start_acquisition(void);
 
 //esp_err_t mpu6050_deinit()	//Release hardware and software resources
 //esp_err_t mpu6050_stop_acquisition()	//Safely stop acquisition
-//esp_err_t mpu6050_read_samples()	//Retrieve acquired samples
 //esp_err_t mpu6050_get_status()	//Report current driver state
 //esp_err_t mpu6050_get_diagnostics()	//Retrieve error and recovery counters
 //esp_err_t mpu6050_get_config()	//Retrieve current configuration

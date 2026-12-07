@@ -14,6 +14,8 @@ extern "C"
 #include <stddef.h>
 #include <stdint.h>
 
+
+
 # define FIFO_OVERFLOW_BYTE_TOLERANCE 60 // Allow for the few bytes that will have flowed into fifo post-reset
 
 // test runner
@@ -26,6 +28,24 @@ typedef struct
 
 
 /* Test functions */
+
+
+
+/*
+At 50 Hz, expect approximately 122 dropped samples followed by successful retrieval of 150 samples and the PASSED message.
+
+
+
+*/
+
+
+
+
+
+
+
+
+esp_err_t sample_queue_overflow_test(void);
 
 void run_all_tests(void);
 
