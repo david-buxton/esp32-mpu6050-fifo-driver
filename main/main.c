@@ -5,83 +5,35 @@
 #include "esp_log.h"
 #include "test_acquisition.h"
 
+#include "mpu6050_config.h"
+
 static const char *TAG = "MPU6050";
 
-#if ACTIVE_TEST == TEST_NONE || ACTIVE_TEST == TEST_FIFO_OVERFLOW
-
-static esp_err_t device_interrupt_init(
-    void) // configure GPIO interrupts, create the acquisition task and enable MPU6050 interrupts.
+static esp_err_t app_driver_init(void)
 {
+    esp_err_t ret = mpu6050_init();
+    if (ret != ESP_OK) return ret;
 
-    /*  Enable interrupts   */
-
-    esp_err_t ret = configure_interrupt_gpio();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_start_acquisition_task();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_enable_interrupt();
-    if (ret != ESP_OK)
-        return ret;
-
-    return ESP_OK;
-}
-
-#endif
-
-static esp_err_t app_driver_init(void) // Initialise and configure the I2C interface and hardware
-{
-
-    esp_err_t ret = bus_init();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_init();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_read_id();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_wake();
-    if (ret != ESP_OK)
-        return ret;
-
-    ret = device_configure_sampling();
-    if (ret != ESP_OK)
-        return ret;
-
-    return ESP_OK;
+    return device_configure_bandwidth_and_sample_rate(
+        MPU6050_RATE_50HZ,
+        BANDWIDTH_5_HZ);
 }
 
 void app_main(void)
 {
     ESP_LOGI(TAG, "Initialisation");
+
     ESP_ERROR_CHECK(app_driver_init());
 
-#if ACTIVE_TEST == TEST_ACCEL_READING
-    ESP_ERROR_CHECK(accel_reading_test());
+// To do - Note that setting CONFIG_MPU6050_RUN_TESTS to zero does not prevent test_acquisition.c from being compiled if it remains in CMake source list.
 
-#elif ACTIVE_TEST == TEST_FIFO_ACCUMULATION
-    ESP_ERROR_CHECK(fifo_accumulation_count_test()); // acquisition task must not be active for this test
+#if CONFIG_MPU6050_RUN_TESTS
 
-#elif ACTIVE_TEST == TEST_FIFO_DRAIN
-    ESP_ERROR_CHECK(fifo_drain_test());
-
-#elif ACTIVE_TEST == TEST_FIFO_OVERFLOW
-    ESP_ERROR_CHECK(device_enable_fifo());
-    ESP_ERROR_CHECK(device_interrupt_init());
-    ESP_ERROR_CHECK(fifo_overflow_test());
-
-#elif ACTIVE_TEST == TEST_NONE
-    ESP_ERROR_CHECK(device_enable_fifo());
-    ESP_ERROR_CHECK(device_interrupt_init());
+    run_all_tests();  // no interrupts during the tests as they will interfere
 
 #else
-#error "Invalid test selection"
+
+    ESP_ERROR_CHECK(mpu6050_start_acquisition());
+
 #endif
 }

@@ -23,9 +23,9 @@ extern "C"
 
 #define USER_CTRL 0x6A
 #define FIFO_EN 0x23
-#define FIFO_COUNTH 0x72
+#define FIFO_COUNTH 0x72  // needs to be renamed FIFO_COUNT_H
 #define FIFO_R_W 0x74
-#define INT_STATUS 0x3A
+#define INT_STATUS 0x3A     // cleared by reading
 
 /* For the interrupt */
 
@@ -42,6 +42,32 @@ extern "C"
 #define MPU6050_FIFO_RESET (1U << 2)
 #define MPU6050_FIFO_ENABLE (1U << 6)       // Enable FIFO hardware
 #define MPU6050_ACCEL_FIFO_ENABLE (1U << 3) // Enable accelerometer FIFO writes
+
+// Bit mask for acceleometer range
+#define AFS_SEL_MASK (3U << 3)
+
+// Bit values for accelerometer range
+#define AFS_SEL_2G   (0U << 3)
+#define AFS_SEL_4G   (1U << 3)
+#define AFS_SEL_8G   (2U << 3)
+#define AFS_SEL_16G  (3U << 3)
+
+// Bit mask for DLPF bandwidth configuration
+#define DLPF_CFG_MASK (0x07U) // ie 000111
+
+// DPLF bandwidth values
+
+#define DLPF_BW_260_HZ  (0x00)
+#define DLPF_BW_184_HZ  (0x01)
+#define DLPF_BW_94_HZ   (0x02)
+#define DLPF_BW_44_HZ   (0x03)
+#define DLPF_BW_21_HZ   (0x04)
+#define DLPF_BW_10_HZ   (0x05)
+#define DLPF_BW_5_HZ    (0x06)
+
+// parameters used for working with FIFO
+
+#define MPU6050_FIFO_RESET_DELAY_MS 20U // Needs to be refine it during hardware testing
 
 #ifdef __cplusplus
 }
