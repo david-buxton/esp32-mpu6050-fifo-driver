@@ -14,7 +14,7 @@ extern "C"
 #define I2C_PORT -1 // -1 for auto select
 #define MPU6050_I2C_SDA_PIN 21
 #define MPU6050_I2C_SCL_PIN 22
-#define MPU6050_I2C_SPEED 100000 // 100 kHz for standard mode.
+#define MPU6050_I2C_SPEED 100000 // 100000 for standard mode.      // 50000 to help debug intermittent i2c error
 #define MPU_INT_GPIO GPIO_NUM_27 // via driver/gpio.h
 
 #ifdef __cplusplus
